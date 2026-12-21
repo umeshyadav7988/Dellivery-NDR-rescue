@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NDR Rescue · Dellivery</title>
+<style>
+  :root { --ink: #1d2430; --muted: #5b6575; --line: #e3e6eb; --accent: #1f6feb; --bg: #f6f7f9; --ok: #1a7f37; --warn: #9a6700; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  main { max-width: 860px; margin: 0 auto; padding: 48px 20px 64px; }
+  h1 { font-size: 30px; margin: 0 0 6px; }
+  .lead { color: var(--muted); margin: 0 0 28px; font-size: 18px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 20px 0 28px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  .card h2 { font-size: 16px; margin: 0 0 6px; }
+  .card p { margin: 0; color: var(--muted); font-size: 14.5px; }
+  a.btn { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; padding: 10px 16px; border-radius: 8px; font-weight: 600; margin: 4px 8px 4px 0; }
+  a.btn.secondary { background: #fff; color: var(--accent); border: 1px solid var(--accent); }
+  code { font: 13.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: #eef1f5; padding: 1px 5px; border-radius: 4px; }
+  pre { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px; overflow: auto; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  h3 { margin: 30px 0 8px; font-size: 17px; }
+  .status { font-size: 14px; color: var(--muted); }
+  .status b.ok { color: var(--ok); } .status b.warn { color: var(--warn); }
+  ol { padding-left: 20px; } li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>NDR Rescue</h1>
+  <p class="lead">When a cash-on-delivery parcel can't be delivered, this agent chats with the customer in their language (English, Hinglish, Hindi or Tamil), agrees a fix, confirms it, and writes it back to the courier's system exactly once.</p>
+
+  <a class="btn" href="/ops">Open the NDR desk console</a>
+  <a class="btn secondary" href="/docs">API reference</a>
+  <p class="status" id="status">Checking service…</p>
+
+  <div class="grid">
+    <div class="card"><h2>Re-schedule</h2><p>Today to 3 days ahead, no Sundays, morning / afternoon / evening. Read back and confirmed before booking.</p></div>
+    <div class="card"><h2>Fix the address</h2><p>House number, landmark and pincode. The pincode is checked with the TMS before anything is written.</p></div>
+    <div class="card"><h2>Pay online</h2><p>Switch cash on delivery to prepaid; the TMS sends the payment link. No discounts, ever.</p></div>
+    <div class="card"><h2>Safe by default</h2><p>STOP opts the customer out for good. No refunds or freebies promised. Phone numbers and addresses never reach the AI model.</p></div>
+  </div>
+
+  <h3>Try it as a customer</h3>
+  <ol>
+    <li>Open the <a href="/ops">console</a> and sign in with the test login from the project README.</li>
+    <li>Click <b>New demo NDR</b>, choose a failure reason and language. A failed shipment is created in the TMS sandbox and the customer chat opens in a new tab.</li>
+    <li>Reply as the customer, e.g. <i>"kal shaam ko bhej do"</i>, <i>"नया पता: 12 MG Road, मंदिर के पास, 560001"</i>, <i>"can I pay online?"</i> or <i>"STOP"</i>. Watch the conversation, timeline and TMS writes update in the console.</li>
+  </ol>
+
+  <h3>Test hooks</h3>
+  <pre>POST /api/eval/conversations              {"awb": "...", "tms_api_key": "..."}
+     → {"conversation_id": "...", "messages": [{"text": "..."}]}
+POST /api/eval/conversations/{id}/messages {"text": "..."}
+     → {"messages": [{"text": "..."}]}</pre>
+</main>
+<script>
+fetch("/healthz").then((r) => r.json()).then((h) => {
+  const el = document.getElementById("status");
+  const bits = [
+    `<b class="ok">● online</b>`,
+    `storage: ${h.storage}`,
+    `test hooks: ${h.eval_hooks ? "on" : "off"}`,
+    `AI fallback: ${h.llm ? "on" : "off (rules only)"}`,
+  ];
+  el.innerHTML = bits.join(" · ");
+  if (h.warnings && h.warnings.length) {
+    const w = document.createElement("div");
+    w.innerHTML = `<b class="warn">Setup warning:</b> `;
+    w.append(h.warnings.join(" "));
+    el.append(w);
+  }
+}).catch(() => { document.getElementById("status").textContent = "Service status unavailable."; });
+</script>
+</body>
+</html>

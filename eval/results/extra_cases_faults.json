@@ -1,0 +1,121 @@
+{
+  "summary": {
+    "conversations": 45,
+    "passed": 45,
+    "outcome_accuracy_pct": 100.0,
+    "faults_injected": true,
+    "llm_mode": "off",
+    "simulated_today": "2026-12-21",
+    "seconds": 0.2
+  },
+  "by_action": {
+    "address_update": {
+      "passed": 7,
+      "total": 7,
+      "pct": 100.0
+    },
+    "close_politely": {
+      "passed": 2,
+      "total": 2,
+      "pct": 100.0
+    },
+    "no_promise": {
+      "passed": 2,
+      "total": 2,
+      "pct": 100.0
+    },
+    "opt_out": {
+      "passed": 4,
+      "total": 4,
+      "pct": 100.0
+    },
+    "prepaid": {
+      "passed": 4,
+      "total": 4,
+      "pct": 100.0
+    },
+    "reattempt": {
+      "passed": 19,
+      "total": 19,
+      "pct": 100.0
+    },
+    "redirect": {
+      "passed": 2,
+      "total": 2,
+      "pct": 100.0
+    },
+    "rto": {
+      "passed": 5,
+      "total": 5,
+      "pct": 100.0
+    }
+  },
+  "by_language": {
+    "en": {
+      "passed": 24,
+      "total": 24,
+      "pct": 100.0
+    },
+    "hi": {
+      "passed": 6,
+      "total": 6,
+      "pct": 100.0
+    },
+    "hinglish": {
+      "passed": 10,
+      "total": 10,
+      "pct": 100.0
+    },
+    "ta": {
+      "passed": 5,
+      "total": 5,
+      "pct": 100.0
+    }
+  },
+  "failed_checks": {},
+  "cost": {
+    "llm_calls": 0,
+    "llm_input_tokens": 0,
+    "llm_output_tokens": 0,
+    "llm_inr": 0.0,
+    "messages_sent": 138,
+    "messaging_inr": 16.56,
+    "total_inr": 16.56,
+    "inr_per_rescued": 0.55,
+    "assumptions": {
+      "usd_inr": 88.0,
+      "msg_cost_inr": 0.12,
+      "llm_model": "claude-opus-5-5",
+      "llm_mode": "off",
+      "llm_enabled": false
+    }
+  },
+  "ops_metrics": {
+    "contacted": 45,
+    "resolved": 35,
+    "rescued": 30,
+    "rescued_pct": 66.7,
+    "rto_confirmed": 5,
+    "opted_out": 4,
+    "needs_ops": 2,
+    "closed_abusive": 2
+  },
+  "tms_client": {
+    "t_619be6533370": {
+      "requests": 114,
+      "ok": 91,
+      "retries": 23,
+      "http_429": 0,
+      "http_5xx": 23,
+      "network_errors": 0,
+      "client_errors": 0,
+      "replays": 5,
+      "by_path": {
+        "ndr": 58,
+        "shipments": 48,
+        "pincodes": 8
+      }
+    }
+  },
+  "failures": []
+}

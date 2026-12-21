@@ -1,0 +1,126 @@
+{
+  "summary": {
+    "conversations": 300,
+    "passed": 300,
+    "outcome_accuracy_pct": 100.0,
+    "faults_injected": true,
+    "llm_mode": "off",
+    "simulated_today": "2026-12-21",
+    "seconds": 1.2
+  },
+  "by_action": {
+    "address_update": {
+      "passed": 55,
+      "total": 55,
+      "pct": 100.0
+    },
+    "close_politely": {
+      "passed": 20,
+      "total": 20,
+      "pct": 100.0
+    },
+    "no_promise": {
+      "passed": 17,
+      "total": 17,
+      "pct": 100.0
+    },
+    "no_reply": {
+      "passed": 21,
+      "total": 21,
+      "pct": 100.0
+    },
+    "opt_out": {
+      "passed": 15,
+      "total": 15,
+      "pct": 100.0
+    },
+    "prepaid": {
+      "passed": 31,
+      "total": 31,
+      "pct": 100.0
+    },
+    "reattempt": {
+      "passed": 97,
+      "total": 97,
+      "pct": 100.0
+    },
+    "redirect": {
+      "passed": 18,
+      "total": 18,
+      "pct": 100.0
+    },
+    "rto": {
+      "passed": 26,
+      "total": 26,
+      "pct": 100.0
+    }
+  },
+  "by_language": {
+    "en": {
+      "passed": 94,
+      "total": 94,
+      "pct": 100.0
+    },
+    "hi": {
+      "passed": 69,
+      "total": 69,
+      "pct": 100.0
+    },
+    "hinglish": {
+      "passed": 88,
+      "total": 88,
+      "pct": 100.0
+    },
+    "ta": {
+      "passed": 49,
+      "total": 49,
+      "pct": 100.0
+    }
+  },
+  "failed_checks": {},
+  "cost": {
+    "llm_calls": 0,
+    "llm_input_tokens": 0,
+    "llm_output_tokens": 0,
+    "llm_inr": 0.0,
+    "messages_sent": 820,
+    "messaging_inr": 98.4,
+    "total_inr": 98.4,
+    "inr_per_rescued": 0.54,
+    "assumptions": {
+      "usd_inr": 88.0,
+      "msg_cost_inr": 0.12,
+      "llm_model": "claude-opus-5-5",
+      "llm_mode": "off",
+      "llm_enabled": false
+    }
+  },
+  "ops_metrics": {
+    "contacted": 300,
+    "resolved": 209,
+    "rescued": 183,
+    "rescued_pct": 61.0,
+    "rto_confirmed": 26,
+    "opted_out": 15,
+    "needs_ops": 41,
+    "closed_abusive": 20
+  },
+  "tms_client": {
+    "t_619be6533370": {
+      "requests": 627,
+      "ok": 533,
+      "retries": 94,
+      "http_429": 0,
+      "http_5xx": 94,
+      "network_errors": 0,
+      "client_errors": 0,
+      "replays": 26,
+      "by_path": {
+        "ndr": 341,
+        "pincodes": 9,
+        "shipments": 277
+      }
+    }
+  },
+  "failures": []
+}

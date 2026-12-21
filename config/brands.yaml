@@ -1,0 +1,40 @@
+# Per-brand configuration (G2). Unknown brands use `default`.
+#
+# tone:            friendly | formal   (greeting style)
+# allowed_actions: what the agent may do on its own. Anything not listed is handed to the NDR desk.
+#                  reattempt | address_update | prepaid | rto
+# languages:       languages the brand allows us to message in; others fall back to English.
+# support_contact: shown when the agent closes a conversation (abuse, hand-off).
+# enabled:         false = the poller ignores this brand's NDRs (pilot scoping).
+
+default:
+  tone: friendly
+  allowed_actions: [reattempt, address_update, prepaid, rto]
+  languages: [en, hi, hinglish, ta]
+  support_contact: support@dellivery.example
+  enabled: true
+
+brands:
+  Wakefit:
+    tone: formal
+  Plum:
+    tone: friendly
+  boAt:
+    tone: friendly
+  Sugar Cosmetics:
+    tone: friendly
+  Bewakoof:
+    tone: friendly
+  Snitch:
+    tone: friendly
+  Mamaearth:
+    tone: friendly
+  The Souled Store:
+    tone: friendly
+  Bombay Shaving Co:
+    tone: formal
+  Lenskart Lite:
+    tone: formal
+    # Example of a brand restriction: payment-mode changes are handled by the brand itself.
+    allowed_actions: [reattempt, address_update, rto]
+    support_contact: care@lenskartlite.example

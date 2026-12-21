@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NDR desk · Dellivery</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --ink: #1d2430; --muted: #687385; --line: #e3e6eb;
+    --accent: #1f6feb; --ok: #1a7f37; --warn: #9a6700; --bad: #cf222e; --chip: #eef1f5;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  header .sp { flex: 1; }
+  .live { font-size: 12px; color: var(--muted); }
+  .live::before { content: "●"; margin-right: 4px; color: var(--bad); }
+  .live.on::before { color: var(--ok); }
+  button, select, input, textarea { font: inherit; }
+  button { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 5px 10px; cursor: pointer; color: var(--ink); }
+  button:hover { border-color: #c4c9d1; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { color: var(--bad); }
+  button:disabled { opacity: .5; cursor: default; }
+  select, input, textarea { border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; background: #fff; color: var(--ink); }
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; padding: 12px 16px 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  .card .k { font-size: 12px; color: var(--muted); }
+  .card .v { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .card .s { font-size: 11px; color: var(--muted); }
+  main { display: grid; grid-template-columns: minmax(420px, 46%) 1fr; gap: 12px; padding: 12px 16px 16px; height: calc(100vh - 160px); min-height: 520px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-height: 0; }
+  .filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border-bottom: 1px solid var(--line); }
+  .filters input[type=search] { flex: 1; min-width: 120px; }
+  .list { overflow: auto; flex: 1; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-size: 12px; color: var(--muted); font-weight: 500; position: sticky; top: 0; background: var(--panel); }
+  tr.row { cursor: pointer; }
+  tr.row:hover { background: #f8fafc; }
+  tr.row.sel { background: #eaf2ff; }
+  .chip { display: inline-block; padding: 1px 7px; border-radius: 10px; background: var(--chip); font-size: 12px; }
+  .st-resolved { background: #dafbe1; color: var(--ok); }
+  .st-escalated, .st-pending_write { background: #fff8c5; color: var(--warn); }
+  .st-opted_out, .st-suppressed, .st-closed { background: #ffebe9; color: var(--bad); }
+  .st-active, .st-queued { background: #ddf4ff; color: #0969da; }
+  .flag { color: var(--warn); font-weight: 600; }
+  .muted { color: var(--muted); }
+  .detail { overflow: auto; flex: 1; padding: 12px; }
+  .empty { color: var(--muted); padding: 40px; text-align: center; }
+  .dhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .dhead h2 { margin: 0; font-size: 16px; }
+  .kv { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; font-size: 13px; margin-bottom: 10px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; word-break: break-word; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 8px 0; }
+  .tabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 6px 10px; }
+  .tabs button.on { border-bottom-color: var(--accent); color: var(--accent); }
+  .chat { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: #efeae2; border-radius: 8px; max-height: 46vh; overflow: auto; }
+  .msg { max-width: 78%; padding: 6px 9px; border-radius: 8px; white-space: pre-wrap; word-break: break-word; box-shadow: 0 1px 0 rgba(0,0,0,.06); }
+  .msg.in { align-self: flex-start; background: #fff; }
+  .msg.out { align-self: flex-end; background: #d9fdd3; }
+  .msg.out.ops { background: #e7f0ff; }
+  .msg .meta { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .tl { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+  .tl li { padding: 5px 0; border-bottom: 1px dashed var(--line); }
+  .tl .kind { font-weight: 600; }
+  .tl code, pre { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: #f6f8fa; padding: 8px; border-radius: 6px; overflow: auto; white-space: pre-wrap; margin: 4px 0; }
+  .ops-box { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; display: grid; gap: 8px; }
+  .ops-box .row2 { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .ops-box textarea { width: 100%; min-height: 54px; resize: vertical; }
+  .toast { position: fixed; bottom: 16px; right: 16px; background: #1d2430; color: #fff; padding: 8px 12px; border-radius: 6px; max-width: 420px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: .95; }
+  dialog { border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 320px; }
+  dialog form { display: grid; gap: 8px; }
+  .bd { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .bd table td, .bd table th { padding: 3px 6px; font-size: 12px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; height: auto; } .list { max-height: 50vh; } .bd { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>NDR desk</h1>
+  <span class="live" id="live">live</span>
+  <span class="sp"></span>
+  <label class="muted"><input type="checkbox" id="incEval" checked> include eval</label>
+  <button id="btnDemo">New demo NDR</button>
+  <button id="btnPoll" title="Pull new NDRs from the TMS now">Poll TMS</button>
+  <button id="btnTick" title="Run reminders / hand-offs / write retries now">Run scheduler</button>
+  <button id="btnStats">Breakdown</button>
+</header>
+
+<section class="metrics" id="metrics"></section>
+
+<main>
+  <section class="panel">
+    <div class="filters">
+      <input type="search" id="fQ" placeholder="AWB / NDR / conversation id">
+      <select id="fStatus"><option value="">any status</option>
+        <option>active</option><option>pending_write</option><option>resolved</option><option>escalated</option>
+        <option>closed</option><option>opted_out</option><option>suppressed</option><option>queued</option></select>
+      <select id="fReason"><option value="">any reason</option>
+        <option>CUSTOMER_NOT_REACHABLE</option><option>ADDRESS_ISSUE</option><option>FUTURE_DELIVERY_REQUESTED</option>
+        <option>CUSTOMER_REFUSED</option><option>COD_NOT_READY</option></select>
+      <select id="fOutcome"><option value="">any outcome</option>
+        <option>reattempt</option><option>address</option><option>prepaid</option><option>rto</option><option>opt_out</option></select>
+      <select id="fLang"><option value="">any language</option>
+        <option value="en">English</option><option value="hinglish">Hinglish</option><option value="hi">Hindi</option><option value="ta">Tamil</option></select>
+      <select id="fBrand"><option value="">any brand</option></select>
+      <label class="muted"><input type="checkbox" id="fOps"> needs ops</label>
+    </div>
+    <div class="list">
+      <table>
+        <thead><tr><th>Updated</th><th>AWB</th><th>Brand</th><th>Reason</th><th>Lang</th><th>Status</th><th>Outcome</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="empty" id="listEmpty" hidden>No conversations match.</div>
+    </div>
+    <div class="muted" style="padding:6px 8px;font-size:12px" id="listFoot"></div>
+  </section>
+
+  <section class="panel">
+    <div class="detail" id="detail"><div class="empty">Select a conversation.</div></div>
+  </section>
+</main>
+
+<dialog id="dlgDemo">
+  <form method="dialog" id="demoForm">
+    <strong>Create a sandbox NDR and start a conversation</strong>
+    <select name="reason_code">
+      <option>CUSTOMER_NOT_REACHABLE</option><option>ADDRESS_ISSUE</option><option>FUTURE_DELIVERY_REQUESTED</option>
+      <option>CUSTOMER_REFUSED</option><option>COD_NOT_READY</option></select>
+    <select name="language"><option value="en">English</option><option value="hi">Hindi</option><option value="ta">Tamil</option><option value="">(none)</option></select>
+    <input name="customer_name" value="Test Customer" maxlength="60">
+    <div class="row2" style="display:flex;gap:6px;justify-content:flex-end">
+      <button value="cancel" formnovalidate>Cancel</button><button value="ok" class="primary">Create</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgStats" style="width:min(1000px,95vw)">
+  <div id="statsBody"></div>
+  <form method="dialog" style="margin-top:10px;text-align:right"><button>Close</button></form>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const state = { sel: null, tab: "chat", lastList: "", tms: null };
+
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") n.className = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) n.append(c instanceof Node ? c : String(c));
+  return n;
+}
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 3500); }
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: { "content-type": "application/json" }, credentials: "same-origin", ...opts,
+    body: opts.body ? JSON.stringify(opts.body) : undefined });
+  const txt = await r.text();
+  let data; try { data = txt ? JSON.parse(txt) : null; } catch { data = txt; }
+  if (!r.ok) throw new Error((data && (data.detail || data.error)) ? `${data.error || r.status}: ${typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail)}` : `HTTP ${r.status}`);
+  return data;
+}
+const fmtTs = (t) => t ? new Date(t * 1000).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "–";
+const fmtMin = (m) => m == null ? "–" : m < 60 ? `${m} min` : `${(m / 60).toFixed(1)} h`;
+const chip = (s) => el("span", { class: `chip st-${s}` }, s || "–");
+
+// ---------------------------------------------------------------- metrics
+async function loadMetrics() {
+  const m = await api(`/api/ops/metrics?include_eval=${$("incEval").checked}`);
+  state.metrics = m;
+  const c = m.cost || {};
+  const cards = [
+    ["Contacted", m.contacted, `${m.conversations} conversations`],
+    ["Replied", m.replied, m.reply_rate_pct != null ? `${m.reply_rate_pct}% reply rate` : ""],
+    ["Resolved", m.resolved, `RTO ${m.rto_confirmed}`],
+    ["Rescued", m.rescued, m.rescued_pct != null ? `${m.rescued_pct}% of contacted` : ""],
+    ["Time to resolve", fmtMin(m.median_minutes_to_resolve_from_contact), `median · p90 ${fmtMin(m.p90_minutes_to_resolve_from_contact)}`],
+    ["Needs ops", m.needs_ops, `${m.pending_write} write pending`],
+    ["Opted out", m.opted_out, `${m.closed_abusive} closed (abuse)`],
+    ["₹ / rescued", c.inr_per_rescued != null ? `₹${c.inr_per_rescued}` : "–", `₹${c.total_inr ?? 0} total · ${c.llm_calls ?? 0} LLM calls`],
+  ];
+  $("metrics").replaceChildren(...cards.map(([k, v, s]) => el("div", { class: "card" }, el("div", { class: "k" }, k), el("div", { class: "v" }, v ?? "–"), el("div", { class: "s" }, s))));
+}
+
+function showStats() {
+  const m = state.metrics; if (!m) return;
+  const tbl = (title, obj) => el("div", {}, el("strong", {}, title), el("table", {},
+    el("thead", {}, el("tr", {}, el("th", {}, ""), el("th", {}, "contacted"), el("th", {}, "resolved"), el("th", {}, "rescued"), el("th", {}, "%"))),
+    el("tbody", {}, Object.entries(obj || {}).sort((a, b) => b[1].contacted - a[1].contacted).map(([k, b]) =>
+      el("tr", {}, el("td", {}, k), el("td", {}, b.contacted), el("td", {}, b.resolved), el("td", {}, b.rescued), el("td", {}, b.rescued_pct ?? "–"))))));
+  const tms = Object.entries(m.tms || {}).map(([t, s]) => el("pre", {}, `${t}: ${s.requests} requests · ${s.ok} ok · ${s.retries} retries · 429×${s.http_429} · 5xx×${s.http_5xx} · net×${s.network_errors} · 4xx×${s.client_errors} · idempotent replays ${s.replays}`));
+  $("statsBody").replaceChildren(
+    el("div", { class: "bd" }, tbl("By reason", m.by_reason), tbl("By language", m.by_language), tbl("By brand", m.by_brand)),
+    el("p", {}, el("strong", {}, "Outcomes "), JSON.stringify(m.outcomes), el("br"),
+      el("strong", {}, "Failed attempt → first contact "), fmtMin(m.median_minutes_failed_attempt_to_first_contact),
+      el("strong", {}, " · failed attempt → resolved "), fmtMin(m.median_minutes_to_resolve_from_failed_attempt)),
+    el("strong", {}, "Cost (₹)"), el("pre", {}, JSON.stringify(m.cost, null, 2)),
+    el("strong", {}, "TMS client"), ...(tms.length ? tms : [el("div", { class: "muted" }, "no TMS traffic yet")]));
+  $("dlgStats").showModal();
+}
+
+// ---------------------------------------------------------------- list
+function listQuery() {
+  const p = new URLSearchParams();
+  const add = (k, v) => v && p.set(k, v);
+  add("q", $("fQ").value.trim()); add("status", $("fStatus").value); add("reason", $("fReason").value);
+  add("outcome", $("fOutcome").value); add("language", $("fLang").value); add("brand", $("fBrand").value);
+  if ($("fOps").checked) p.set("needs_ops", "true");
+  p.set("include_eval", $("incEval").checked);
+  return p.toString();
+}
+async function loadList() {
+  const data = await api(`/api/ops/conversations?${listQuery()}`);
+  const rows = data.items.map((c) => el("tr", { class: "row" + (c.id === state.sel ? " sel" : ""), "data-id": c.id, onclick: () => select(c.id) },
+    el("td", { class: "muted" }, fmtTs(c.updated_at)),
+    el("td", {}, c.awb, c.needs_ops ? el("span", { class: "flag", title: c.ops_reason || "needs ops" }, " ⚑") : "", c.takeover ? el("span", { title: "human takeover" }, " 👤") : ""),
+    el("td", {}, c.brand || "–"),
+    el("td", { class: "muted" }, (c.reason_code || "").replaceAll("_", " ").toLowerCase()),
+    el("td", {}, c.language || "–"),
+    el("td", {}, chip(c.status)),
+    el("td", {}, c.outcome_type || "")));
+  $("rows").replaceChildren(...rows);
+  $("listEmpty").hidden = rows.length > 0;
+  $("listFoot").textContent = `${data.items.length} of ${data.total}`;
+}
+
+async function loadBrands() {
+  try {
+    const b = await api("/api/ops/brands");
+    const sel = $("fBrand");
+    for (const v of Object.values(b)) if (v.name && v.name !== "default") sel.append(el("option", { value: v.name }, v.name));
+  } catch (e) { /* optional */ }
+}
+
+// ---------------------------------------------------------------- detail
+async function select(id) {
+  if (state.sel !== id) { state.tms = null; state.tab = "chat"; }
+  state.sel = id;
+  document.querySelectorAll("tr.row").forEach((r) => r.classList.toggle("sel", r.dataset.id === id));
+  await loadDetail();
+}
+
+async function loadDetail() {
+  if (!state.sel) return;
+  let d;
+  try { d = await api(`/api/ops/conversations/${encodeURIComponent(state.sel)}`); }
+  catch (e) { $("detail").replaceChildren(el("div", { class: "empty" }, e.message)); return; }
+  const c = d.conversation;
+  const addr = c.address || {};
+  const outcome = c.outcome_json ? JSON.stringify(c.outcome_json) : "–";
+  const head = el("div", { class: "dhead" },
+    el("h2", {}, c.awb), chip(c.status), c.takeover ? el("span", { class: "chip" }, `👤 ${c.takeover_by || "ops"}`) : "",
+    c.needs_ops ? el("span", { class: "chip st-escalated" }, `⚑ ${c.ops_reason || "needs ops"}`) : "",
+    c.is_eval ? el("span", { class: "chip" }, "eval") : "",
+    el("span", { style: "flex:1" }),
+    c.chat_token ? el("a", { href: `/chat/${c.chat_token}`, target: "_blank", rel: "noopener" }, "customer chat ↗") : "");
+  const kv = el("dl", { class: "kv" },
+    ...[["Customer", `${c.customer_name || "–"} · ${c.phone_masked || ""}`], ["Brand", c.brand], ["Reason", `${c.reason_code} — “${c.courier_remark || ""}”`],
+      ["Attempt", `#${c.attempt_no ?? "?"} · ${fmtTs(c.attempted_at)}`], ["Payment", `${c.payment_mode || "–"}${c.cod_amount ? ` · ₹${c.cod_amount}` : ""}`],
+      ["Address", [addr.line1, addr.landmark && `near ${addr.landmark}`, addr.city, addr.pincode].filter(Boolean).join(", ") || "–"],
+      ["Language", `${c.language || "–"} (preferred ${c.preferred_language || "–"})`], ["State", `${c.state} · reminders ${c.reminders_sent}`],
+      ["Outcome", outcome], ["Close reason", c.close_reason || "–"], ["Source", `${c.source} · tenant ${c.tenant}`]]
+      .flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v ?? "–")]));
+
+  const tabs = el("div", { class: "tabs" }, ...[["chat", `Conversation (${d.messages.length})`], ["timeline", `Timeline (${d.timeline.length})`], ["writes", `TMS writes (${d.writes.length})`], ["tms", "TMS shipment"]]
+    .map(([k, label]) => el("button", { class: state.tab === k ? "on" : "", onclick: () => { state.tab = k; loadDetail(); } }, label)));
+
+  let body;
+  if (state.tab === "chat") {
+    body = el("div", { class: "chat", id: "chatBox" }, d.messages.length ? d.messages.map((m) =>
+      el("div", { class: `msg ${m.direction}${m.sender && m.sender !== "bot" && m.direction === "out" ? " ops" : ""}` }, m.text,
+        el("span", { class: "meta" }, `${m.sender || ""}${m.template ? " · " + m.template : ""} · ${fmtTs(m.at)}`))) : el("div", { class: "muted" }, "No messages."));
+  } else if (state.tab === "timeline") {
+    body = el("ul", { class: "tl" }, d.timeline.map((e) => el("li", {},
+      el("span", { class: "muted" }, fmtTs(e.at), " · ", e.actor, " · "), el("span", { class: "kind" }, e.kind),
+      e.detail_json && Object.keys(e.detail_json).length ? el("pre", {}, JSON.stringify(e.detail_json, null, 1)) : "")));
+  } else if (state.tab === "writes") {
+    body = d.writes.length ? el("table", {}, el("thead", {}, el("tr", {}, ...["action", "status", "attempts", "idempotency key", "last error"].map((h) => el("th", {}, h)))),
+      el("tbody", {}, d.writes.map((w) => el("tr", {}, el("td", {}, w.action), el("td", {}, chip(w.status)), el("td", {}, w.attempts),
+        el("td", {}, el("code", {}, w.idem_key)), el("td", { class: "muted", style: "white-space:normal" }, w.last_error || "")))))
+      : el("div", { class: "muted" }, "No writes yet.");
+  } else {
+    body = el("div", {}, el("button", { onclick: async () => {
+      try { state.tms = await api(`/api/ops/conversations/${encodeURIComponent(c.id)}/tms`); } catch (e) { state.tms = { error: e.message }; }
+      loadDetail(); } }, "Fetch live from TMS"),
+      state.tms ? el("pre", {}, JSON.stringify(state.tms, null, 2)) : el("p", { class: "muted" }, "Reads GET /v1/shipments/{awb} (counts against the 30 req/min budget)."));
+  }
+
+  $("detail").replaceChildren(head, kv, tabs, body, opsBox(c));
+  const cb = $("chatBox"); if (cb) cb.scrollTop = cb.scrollHeight;
+}
+
+function opsBox(c) {
+  const id = encodeURIComponent(c.id);
+  const done = ["opted_out", "suppressed", "superseded"].includes(c.status);
+  const act = async (path, body, okMsg) => {
+    try { await api(`/api/ops/conversations/${id}/${path}`, { method: "POST", body }); toast(okMsg); }
+    catch (e) { toast(e.message); }
+    refreshAll();
+  };
+  const msg = el("textarea", { placeholder: c.takeover ? "Message the customer as NDR desk…" : "Take over to message the customer", disabled: !c.takeover || done });
+  const today = new Date(); const iso = (d) => d.toISOString().slice(0, 10);
+  const date = el("input", { type: "date", value: iso(new Date(today.getTime() + 86400000)) });
+  const slot = el("select", {}, ...["morning", "afternoon", "evening"].map((s) => el("option", {}, s)));
+  const line1 = el("input", { placeholder: "house / street", size: 22 });
+  const lm = el("input", { placeholder: "landmark", size: 14 });
+  const pin = el("input", { placeholder: "pincode", size: 7, maxlength: 6, inputmode: "numeric" });
+  const notify = el("input", { type: "checkbox", checked: true });
+
+  return el("div", { class: "ops-box" },
+    el("div", { class: "row2" },
+      c.takeover ? el("button", { onclick: () => act("release", {}, "Released to bot") }, "Release to bot")
+                 : el("button", { class: "primary", disabled: done, onclick: () => act("takeover", {}, "You have taken over") }, "Take over"),
+      el("button", { class: "danger", disabled: done || c.status === "closed", onclick: () => {
+        const r = prompt("Close reason", "closed by ops"); if (r != null) act("close", { reason: r }, "Closed"); } }, "Close"),
+      el("label", { class: "muted" }, notify, " notify customer on actions")),
+    el("div", { class: "row2" }, msg, el("button", { disabled: !c.takeover || done, onclick: () => {
+      if (msg.value.trim()) act("messages", { text: msg.value.trim() }, "Sent"); } }, "Send")),
+    el("div", { class: "row2" }, el("strong", {}, "Re-attempt"), date, slot,
+      el("button", { disabled: done, onclick: () => act("actions", { type: "reattempt", date: date.value, slot: slot.value, notify_customer: notify.checked }, "Re-attempt scheduled") }, "Schedule")),
+    el("div", { class: "row2" }, el("strong", {}, "Address"), line1, lm, pin,
+      el("button", { disabled: done, onclick: () => act("actions", { type: "address", line1: line1.value, landmark: lm.value, pincode: pin.value, notify_customer: notify.checked }, "Address updated") }, "Update")),
+    el("div", { class: "row2" },
+      el("button", { disabled: done, onclick: () => act("actions", { type: "prepaid", notify_customer: notify.checked }, "Payment link requested") }, "Switch to prepaid"),
+      el("button", { class: "danger", disabled: done, onclick: () => { if (confirm("Confirm return to origin?")) act("actions", { type: "rto", notify_customer: notify.checked }, "RTO confirmed"); } }, "Confirm RTO")),
+    el("div", { class: "muted", style: "font-size:12px" }, "Writes go through the same idempotent ledger as the bot: a shipment is never re-attempted twice. Messages are blocked if they promise refunds, discounts or free delivery."));
+}
+
+// ---------------------------------------------------------------- wiring
+let refreshTimer = null;
+function refreshAll() {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(async () => {
+    try { await Promise.all([loadList(), loadMetrics()]); if (state.sel && state.tab !== "tms") await loadDetail(); }
+    catch (e) { toast(e.message); }
+  }, 250);
+}
+["fStatus", "fReason", "fOutcome", "fLang", "fBrand", "fOps", "incEval"].forEach((id) => $(id).addEventListener("change", refreshAll));
+$("fQ").addEventListener("input", refreshAll);
+$("btnStats").onclick = showStats;
+$("btnPoll").onclick = async () => { try { const r = await api("/api/ops/poll", { method: "POST" }); toast(`Poll: ${JSON.stringify(r)}`); } catch (e) { toast(e.message); } refreshAll(); };
+$("btnTick").onclick = async () => { try { const r = await api("/api/ops/tick", { method: "POST" }); toast(`Scheduler: ${JSON.stringify(r)}`); } catch (e) { toast(e.message); } refreshAll(); };
+$("btnDemo").onclick = () => $("dlgDemo").showModal();
+$("dlgDemo").addEventListener("close", async () => {
+  if ($("dlgDemo").returnValue !== "ok") return;
+  const f = new FormData($("demoForm"));
+  try {
+    const r = await api("/api/ops/demo/ndr", { method: "POST", body: { reason_code: f.get("reason_code"), language: f.get("language") || null, customer_name: f.get("customer_name") } });
+    toast(`Created ${r.awb}`); window.open(r.chat_url, "_blank", "noopener"); await refreshAll(); select(r.conversation_id);
+  } catch (e) { toast(e.message); }
+});
+
+// Live updates: server-sent events where the server keeps connections open; on serverless
+// deployments (no shared event bus between instances) the console polls instead.
+async function connect() {
+  let live = false;
+  try { live = (await api("/healthz")).live_stream; } catch (e) { /* fall back to polling */ }
+  if (live) {
+    const es = new EventSource("/api/ops/stream");
+    es.onopen = () => $("live").classList.add("on");
+    es.onerror = () => $("live").classList.remove("on");
+    es.onmessage = () => refreshAll();
+    setInterval(refreshAll, 30000);
+  } else {
+    $("live").textContent = "auto-refresh 5s";
+    $("live").classList.add("on");
+    setInterval(() => { if (!document.hidden) refreshAll(); }, 5000);
+  }
+}
+loadBrands(); refreshAll(); connect();
+</script>
+</body>
+</html>

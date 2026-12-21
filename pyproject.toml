@@ -1,0 +1,34 @@
+[project]
+name = "ndr-rescue"
+version = "0.1.0"
+description = "Dellivery NDR Rescue: save failed COD deliveries over a WhatsApp-style chat"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "httpx>=0.27",
+    "pydantic>=2.8",
+    "pyyaml>=6.0",
+    "anthropic>=0.70",
+    "psycopg[binary]>=3.2",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.3", "pytest-asyncio>=0.24"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.vercel]
+# Vercel's FastAPI preset: serve this ASGI app for every path.
+entrypoint = "index:app"
+
+[tool.ruff]
+line-length = 130
+target-version = "py312"
+
+[tool.ruff.lint]
+# pyflakes (unused / undefined names), syntax errors, import order
+select = ["F", "E9", "I"]

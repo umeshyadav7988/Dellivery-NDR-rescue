@@ -1,0 +1,57 @@
+"""Landing page, health check, cron entry point and the TMS webhook."""
+from __future__ import annotations
+
+import secrets
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import FileResponse
+
+from app.api.deps import STATIC_DIR, AppContext, get_ctx
+from app.services.ingest import handle_webhook
+
+router = APIRouter(tags=["system"])
+
+
+@router.get("/", include_in_schema=False)
+async def landing():
+    return FileResponse(STATIC_DIR / "index.html")
+
+
+@router.get("/healthz")
+async def healthz(ctx: AppContext = Depends(get_ctx)):
+    s, db = ctx.settings, ctx.db
+    warnings = []
+    if s.on_vercel and db.backend != "postgres":
+        warnings.append("No DATABASE_URL: using per-instance SQLite in /tmp. Conversations can be lost "
+                        "between requests. Add a Postgres database (e.g. Neon) and set DATABASE_URL.")
+    if s.on_vercel and not s.cron_secret:
+        warnings.append("CRON_SECRET is not set: /api/cron/tick is open to anyone.")
+    return {"ok": True, "eval_hooks": s.eval_hooks_enabled, "llm": ctx.llm is not None and ctx.llm.available,
+            "storage": db.backend, "serverless": s.on_vercel, "live_stream": s.live_stream,
+            "poller": s.poller_enabled, "tms": s.tms_base_url, "ops_login_required": bool(s.ops_password),
+            "warnings": warnings}
+
+
+@router.get("/api/cron/tick")
+async def cron_tick(request: Request, secret: str | None = None, ctx: AppContext = Depends(get_ctx)):
+    """Reminders, hand-offs, write retries and NDR polling. Called by Vercel Cron (or any pinger)."""
+    expected = ctx.settings.cron_secret
+    if expected:
+        given = request.headers.get("authorization", "").removeprefix("Bearer ").strip() or (secret or "")
+        if not secrets.compare_digest(given, expected):
+            raise HTTPException(401, "bad cron secret")
+    return await ctx.scheduler.run(retries=True, poll=True)
+
+
+@router.post("/api/webhooks/tms")
+async def tms_webhook(request: Request, secret: str | None = None, ctx: AppContext = Depends(get_ctx)):
+    s = ctx.settings
+    if s.webhook_secret and not secrets.compare_digest(secret or "", s.webhook_secret):
+        raise HTTPException(401, "bad secret")
+    if not s.tms_api_key:
+        raise HTTPException(503, "TMS_API_KEY not configured")
+    try:
+        body = await request.json()
+    except ValueError:
+        raise HTTPException(400, "invalid json")
+    return await handle_webhook(ctx.svc, s.tms_api_key, body)
