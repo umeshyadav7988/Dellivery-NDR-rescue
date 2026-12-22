@@ -6,7 +6,6 @@
 # languages:       languages the brand allows us to message in; others fall back to English.
 # support_contact: shown when the agent closes a conversation (abuse, hand-off).
 # enabled:         false = the poller ignores this brand's NDRs (pilot scoping).
-
 default:
   tone: friendly
   allowed_actions: [reattempt, address_update, prepaid, rto]
