@@ -190,6 +190,18 @@ DENY_WORDS = [
     "இல்லை", "தவறு", "மாற்ற",
 ]
 
+# "I want to change my address" without the new address yet: the agent then asks for it.
+WANTS_ADDRESS_CHANGE = [
+    r"(?:change|update|correct|edit|fix)\s+(?:my\s+|the\s+|delivery\s+|shipping\s+)*address",
+    r"(?:new|different|another|other)\s+(?:delivery\s+)?address", r"address\s+(?:is\s+)?(?:wrong|incorrect|changed)",
+    r"wrong\s+address", r"deliver\s+(?:it\s+)?(?:to|at)\s+(?:a\s+|my\s+)?(?:different|another|new|other)",
+    r"address\s+(?:change|badal|badalna|badlna|update)", r"(?:pata|address)\s+(?:galat|badal\w*|change)",
+    r"naya\s+(?:address|pata)", r"dusra\s+(?:address|pata)",
+    "पता बदल", "पता बदलना", "पता बदलवाना", "पता बदलो", "पता बदलें", "पता बदल दो", "पता बदल दीजिए", "पता बदलना है",
+    "पता गलत", "पता ग़लत", "नया पता", "दूसरा पता", "पता चेंज", "एड्रेस बदल", "एड्रेस बदलना", "एड्रेस चेंज",
+    "முகவரி மாற்ற", "முகவரியை மாற்ற", "புதிய முகவரி", "முகவரி தவறு", "வேறு முகவரி",
+]
+
 QUESTION = [
     r"who (?:is|are) (?:this|you)", r"who'?s this", r"what is this", r"which order", r"where is my (?:order|parcel)",
     r"kaun bol", r"aap kaun", r"kaun ho", r"kis order", r"kya hai ye", r"ye kya hai", r"what order",
@@ -546,6 +558,12 @@ def parse(text: str, *, state: str = "intent", reason_code: str | None = None, c
             p.line1, p.landmark, p.pincode = line1, landmark, pin
             p.intent, p.confident = "address", True
             return p
+
+    # 4b. Asks to change the address but hasn't given it yet.
+    if state not in ("confirm", "address", "pincode", "landmark", "house") and _has(low, WANTS_ADDRESS_CHANGE) \
+            and not p.has_time and not wants_online:
+        p.intent, p.confident = "address", True
+        return p
 
     # 5. Online payment.
     if wants_online:

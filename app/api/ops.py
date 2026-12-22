@@ -36,8 +36,9 @@ async def ops_list(status: str | None = None, reason: str | None = None, brand: 
 async def ops_get(conv_id: str, _: str = Depends(ops_user), ctx: AppContext = Depends(get_ctx)):
     svc = ctx.svc
     c = svc.get(conv_id)
-    writes = ctx.db.query("SELECT id, action, idem_key, status, attempts, last_error, payload_json, created_at, updated_at "
-                          "FROM writes WHERE tenant=? AND ndr_id=? ORDER BY id", (c["tenant"], c["ndr_id"]))
+    writes = ctx.db.find("writes", {"tenant": c["tenant"], "ndr_id": c["ndr_id"]}, order="id",
+                         fields=["id", "action", "idem_key", "status", "attempts", "last_error", "payload_json",
+                                 "created_at", "updated_at"])
     return {"conversation": svc.public_conv(c, full=True), "messages": svc.messages(conv_id),
             "timeline": svc.timeline(c["awb"], c["tenant"]), "writes": writes}
 
@@ -90,8 +91,9 @@ async def ops_brands(_: str = Depends(ops_user), ctx: AppContext = Depends(get_c
 
 @router.get("/llm-calls")
 async def ops_llm_calls(limit: int = 50, _: str = Depends(ops_user), ctx: AppContext = Depends(get_ctx)):
-    return ctx.db.query("SELECT id, conversation_id, at, model, input_tokens, output_tokens, cost_usd, masked_input, ok, "
-                        "error FROM llm_calls ORDER BY id DESC LIMIT ?", (min(limit, 500),))
+    return ctx.db.find("llm_calls", order="-id", limit=min(max(limit, 1), 500),
+                       fields=["id", "conversation_id", "at", "model", "input_tokens", "output_tokens", "cost_usd",
+                               "masked_input", "ok", "error"])
 
 
 # ------------------------------------------------------------------ demo and housekeeping
@@ -103,7 +105,7 @@ async def ops_demo(body: DemoNdr, _: str = Depends(ops_user), ctx: AppContext = 
     if not key:
         raise ValueError("TMS_API_KEY is not configured on this deployment")
     ndr = await ctx.svc.tms(key).create_sandbox_ndr(body.reason_code, body.language, body.customer_name)
-    conv, texts = await ctx.svc.start_from_ndr(ndr, key, source="manual")
+    conv, texts = await ctx.svc.start_from_ndr(ndr, key, source="demo")
     return {"conversation_id": conv["id"], "awb": conv["awb"], "chat_url": f"/chat/{conv['token']}", "messages": texts}
 
 

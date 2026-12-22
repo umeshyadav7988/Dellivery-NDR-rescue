@@ -22,7 +22,8 @@ from app.services.bus import Bus
 from app.services.errors import Busy, Conflict, NotFound  # noqa: F401  (Busy re-exported for callers)
 from app.services.locks import ConvLock
 from app.services.queries import RESCUE_OUTCOMES, ConsoleQueries  # noqa: F401
-from app.storage import Database
+from app.storage import Store
+from app.storage.query import ne
 from app.tms import TmsClient, TmsError, WriteLedger, key_ref
 
 log = logging.getLogger("service")
@@ -34,7 +35,7 @@ LEDGER_ACTION = {"reattempt": "reattempt", "address": "address", "prepaid": "pre
 class Service(ConsoleQueries):
     """Runs every conversation: starts it, handles each turn, writes outcomes back, runs timers."""
 
-    def __init__(self, settings: Settings, db: Database, brands: BrandRegistry, nlu: Understanding, *,
+    def __init__(self, settings: Settings, db: Store, brands: BrandRegistry, nlu: Understanding, *,
                  now: Callable[[], float] = time.time, tms_factory: Callable[[str], TmsClient] | None = None):
         self.s = settings
         self.db = db
@@ -79,13 +80,13 @@ class Service(ConsoleQueries):
         self.event(conv_ref, kind, detail, actor="tms" if kind != "TMS_WRITE_ATTEMPT" else "agent")
 
     def get(self, conv_id: str) -> dict:
-        c = self.db.one("SELECT * FROM conversations WHERE id = ?", (conv_id,))
+        c = self.db.find_one("conversations", {"id": conv_id})
         if not c:
             raise NotFound(conv_id)
         return c
 
     def by_token(self, token: str) -> dict:
-        c = self.db.one("SELECT * FROM conversations WHERE token = ?", (token,))
+        c = self.db.find_one("conversations", {"token": token})
         if not c:
             raise NotFound(token)
         return c
@@ -154,8 +155,8 @@ class Service(ConsoleQueries):
         customer = ndr.get("customer") or {}
         phone_hash = self._phone_hash(tenant, customer.get("phone"))
 
-        existing = self.db.one("SELECT * FROM conversations WHERE tenant=? AND ndr_id=? AND status != 'superseded' "
-                               "ORDER BY created_at DESC LIMIT 1", (tenant, ndr_id))
+        existing = self.db.find_one("conversations", {"tenant": tenant, "ndr_id": ndr_id, "status": ne("superseded")},
+                                    order="-created_at")
         if existing:
             if existing["status"] in ("opted_out", "suppressed") or existing.get("opted_out"):
                 return existing, []  # STOP means never again
@@ -165,11 +166,12 @@ class Service(ConsoleQueries):
             self.event(existing, "CONVERSATION_SUPERSEDED", {"by": "new eval start"})
 
         suppressed = False
-        if phone_hash and not is_eval:
-            # Cross-shipment STOP: same customer, same brand. (Not applied to eval hooks: the sandbox reuses
-            # one phone number for every NDR it creates, see docs/discovery.md.)
-            suppressed = bool(self.db.one("SELECT 1 FROM optouts WHERE tenant=? AND phone_hash=? AND brand=?",
-                                          (tenant, phone_hash, ndr.get("brand") or "")))
+        if phone_hash and not is_eval and source != "demo":
+            # Cross-shipment STOP: same customer, same brand. Not applied to eval hooks or console demos: the
+            # sandbox reuses one phone number for every NDR it creates (docs/discovery.md), so one demo STOP
+            # would silence every later demo. A STOP still ends its own conversation for good.
+            suppressed = self.db.count("optouts", {"tenant": tenant, "phone_hash": phone_hash,
+                                                   "brand": ndr.get("brand") or ""}) > 0
         now = self.now()
         attempted = _parse_ts(ndr.get("attempted_at"))
         addr = ndr.get("address") or {}
@@ -233,8 +235,7 @@ class Service(ConsoleQueries):
                 return []  # a human is handling it; the console shows the message live
             if conv["status"] == "pending_write":
                 # The customer is back while their write-back is parked: retry it now, on their turn.
-                w = self.db.one("SELECT * FROM writes WHERE conversation_id=? AND status='retrying' ORDER BY id DESC LIMIT 1",
-                                (conv_id,))
+                w = self.db.find_one("writes", {"conversation_id": conv_id, "status": "retrying"}, order="-id")
                 if w:
                     texts = await self._retry_parked(conv, w, background=False)
                     conv = self.get(conv_id)
@@ -242,8 +243,8 @@ class Service(ConsoleQueries):
                         return texts
 
             brand = self.brands.get(conv.get("brand"))
-            last_bot = self.db.one("SELECT text FROM messages WHERE conversation_id=? AND direction='out' ORDER BY id DESC LIMIT 1",
-                                   (conv_id,))
+            last_bot = self.db.find_one("messages", {"conversation_id": conv_id, "direction": "out"}, order="-id",
+                                        fields=["text"])
             p = await self.nlu.understand(text, state=conv.get("state") or "intent", reason_code=conv.get("reason_code"),
                                           city=conv.get("city"), last_bot_message=(last_bot or {}).get("text"),
                                           customer_name=conv.get("customer_name"), conversation_id=conv_id,
@@ -461,7 +462,7 @@ class Service(ConsoleQueries):
         now = self.now()
         quiet = self._is_quiet()
         if not quiet:
-            for conv in self.db.query("SELECT * FROM conversations WHERE status='queued' LIMIT 50"):
+            for conv in self.db.find("conversations", {"status": "queued"}, order="created_at", limit=50):
                 async with self.lock(conv["id"]):
                     conv = self.get(conv["id"])
                     if conv["status"] == "queued":
@@ -469,8 +470,8 @@ class Service(ConsoleQueries):
                         self._open(conv)
                         counts["openers"] += 1
 
-        rows = self.db.query("SELECT * FROM conversations WHERE status IN ('active') AND takeover = 0 AND opted_out = 0 "
-                             "AND state != 'done' AND last_agent_at IS NOT NULL")
+        rows = self.db.find("conversations", {"status": "active", "takeover": 0, "opted_out": 0, "state": ne("done"),
+                                              "last_agent_at": ne(None)})
         for conv in rows:
             waiting_on_customer = not conv.get("last_customer_at") or conv["last_customer_at"] < conv["last_agent_at"]
             if not waiting_on_customer:
@@ -502,11 +503,11 @@ class Service(ConsoleQueries):
 
         if retries:
             for w in self.ledger.due_retries(limit=max_retries):
-                conv = self.db.one("SELECT * FROM conversations WHERE id=?", (w["conversation_id"],))
+                conv = self.db.find_one("conversations", {"id": w["conversation_id"]})
                 if not conv:
                     continue
                 async with self.lock(conv["id"]):
-                    w = self.db.one("SELECT * FROM writes WHERE id=?", (w["id"],))
+                    w = self.db.find_one("writes", {"id": w["id"]})
                     if not w or w["status"] != "retrying":
                         continue  # another instance finished it meanwhile
                     await self._retry_parked(self.get(conv["id"]), w, background=True, deadline_s=retry_deadline_s)

@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
-from app.storage import Database, PgDatabase
+from app.storage import SqliteStore, Store
 from app.testing.mock_tms import MockTms
 from app.tms import RateLimiter, TmsClient, reset_shared_state
 
@@ -38,21 +38,32 @@ async def no_sleep(_s: float) -> None:
     await asyncio.sleep(0)
 
 
-def make_db():
-    """SQLite in memory by default; set TEST_DATABASE_URL to run the same tests on Postgres."""
-    url = os.getenv("TEST_DATABASE_URL")
-    if not url:
-        return Database(":memory:")
-    db = PgDatabase(url)
-    db.truncate_all()
-    return db
+def make_db() -> Store:
+    """A fresh, empty store for one test.
+
+    Default: SQLite in memory. ``TEST_MONGODB_URI=mongomock`` runs the same tests on an in-memory
+    MongoDB fake; a real ``mongodb+srv://...`` URI runs them on MongoDB itself, in the database
+    ``ndr_rescue_test`` (wiped before each test; never your app database).
+    """
+    uri = os.getenv("TEST_MONGODB_URI", "").strip()
+    if not uri:
+        return SqliteStore(":memory:")
+    from app.storage.mongo import MongoStore
+
+    if uri == "mongomock":
+        import mongomock
+
+        return MongoStore(mongomock.MongoClient(), "ndr_rescue_test")
+    store = MongoStore.connect(uri, "ndr_rescue_test")
+    store.reset()
+    return store
 
 
 def make_settings(**over) -> Settings:
     s = Settings()
     base = dict(db_path=":memory:", eval_hooks_enabled=True, background_enabled=False, poller_enabled=False,
                 llm_mode="off", tms_base_url="http://tms.test", tms_api_key="", tms_rpm=1000, tms_rpm_background=1000,
-                database_url="", opportunistic_tick_s=0.0, cron_secret="", live_stream=True, on_vercel=False,
+                mongodb_uri="", opportunistic_tick_s=0.0, cron_secret="", live_stream=True, on_vercel=False,
                 tms_backoff_base_s=0.0, tms_backoff_cap_s=0.0, tms_inline_deadline_s=30.0, ops_password="",
                 log_level="WARNING")
     base.update(over)

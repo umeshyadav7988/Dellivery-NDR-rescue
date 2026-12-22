@@ -23,7 +23,7 @@ from app.safety.pii import PiiLogFilter
 from app.services import Service
 from app.services.ingest import Poller
 from app.services.scheduler import Scheduler
-from app.storage import Database, open_database
+from app.storage import Store, open_store
 from app.tms import DbRateLimiter, TmsClient, TmsError
 
 log = logging.getLogger("app")
@@ -41,12 +41,12 @@ def setup_logging(level: str) -> None:
     logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
-def create_app(settings: Settings | None = None, *, db: Database | None = None, tms_factory=None, llm_client=None,
+def create_app(settings: Settings | None = None, *, db: Store | None = None, tms_factory=None, llm_client=None,
                now=None) -> FastAPI:
     s = settings or default_settings
     setup_logging(s.log_level)
-    db = db or open_database(s)
-    if tms_factory is None and db.backend == "postgres":
+    db = db or open_store(s)
+    if tms_factory is None and db.shared:
         # Several instances may run at once: share the 30 req/min/key budget through the database.
         def tms_factory(api_key: str) -> TmsClient:
             return TmsClient(api_key, settings=s, clock=time.time,

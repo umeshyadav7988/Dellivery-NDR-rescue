@@ -21,15 +21,29 @@ async def landing():
 async def healthz(ctx: AppContext = Depends(get_ctx)):
     s, db = ctx.settings, ctx.db
     warnings = []
-    if s.on_vercel and db.backend != "postgres":
-        warnings.append("No DATABASE_URL: using per-instance SQLite in /tmp. Conversations can be lost "
-                        "between requests. Add a Postgres database (e.g. Neon) and set DATABASE_URL.")
+    if s.on_vercel and not db.shared:
+        warnings.append("No MONGODB_URI: using per-instance SQLite in /tmp. Conversations can be lost "
+                        "between requests. Add a MongoDB Atlas database and set MONGODB_URI.")
     if s.on_vercel and not s.cron_secret:
         warnings.append("CRON_SECRET is not set: /api/cron/tick is open to anyone.")
     return {"ok": True, "eval_hooks": s.eval_hooks_enabled, "llm": ctx.llm is not None and ctx.llm.available,
             "storage": db.backend, "serverless": s.on_vercel, "live_stream": s.live_stream,
             "poller": s.poller_enabled, "tms": s.tms_base_url, "ops_login_required": bool(s.ops_password),
             "warnings": warnings}
+
+
+@router.get("/api/public/summary")
+async def public_summary(ctx: AppContext = Depends(get_ctx)):
+    """Headline numbers for the landing page. Aggregates only: no names, phones, addresses or AWBs."""
+    m = ctx.svc.metrics(include_eval=True)
+    return {
+        "conversations": m["conversations"], "contacted": m["contacted"], "replied": m["replied"],
+        "resolved": m["resolved"], "rescued": m["rescued"], "rescued_pct": m["rescued_pct"],
+        "reply_rate_pct": m["reply_rate_pct"], "opted_out": m["opted_out"],
+        "median_minutes_to_resolve": m["median_minutes_to_resolve_from_contact"],
+        "inr_per_rescued": m["cost"]["inr_per_rescued"], "outcomes": m["outcomes"],
+        "languages": {k: v["contacted"] for k, v in m["by_language"].items()},
+    }
 
 
 @router.get("/api/cron/tick")

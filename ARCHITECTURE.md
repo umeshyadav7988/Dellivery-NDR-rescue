@@ -25,7 +25,7 @@ flowchart LR
         SCH["Scheduler<br/>reminders · hand-offs · retries<br/>app/services/scheduler.py"]
     end
 
-    DB[("Postgres (Vercel/Neon)<br/>or SQLite (local)")]
+    DB[("MongoDB Atlas (Vercel)<br/>or SQLite (local, tests)")]
     LLM["Claude API<br/>(optional, PII masked)"]
     CUST["Customer<br/>web chat /chat/{token}"]
     GRADER["Graders<br/>/api/eval/*"]
@@ -67,8 +67,8 @@ Everything runs in one FastAPI application. There is no queue or worker fleet: t
 | Write ledger | `app/tms/ledger.py` | Exactly-once write-backs: one successful write per (NDR, action), deterministic idempotency keys, parking and background retry when the TMS is down. |
 | TMS client | `app/tms/client.py`, `app/tms/ratelimit.py` | Retries with jittered exponential backoff, `Retry-After` on 429, deadlines, pagination, per-key rate limiter (in-memory locally, database-backed when serverless). |
 | Ingestion | `app/services/ingest.py` | Resumable poller over the open-NDR feed (de-duplicated), webhook handler (fetches the full NDR when the event is thin). |
-| Storage | `app/storage/db.py` | One small interface over SQLite (local, tests) and Postgres (serverless): queries, leases (`locks`), key-value. |
-| Console & chat | `app/static/*.html` | No-build HTML + vanilla JS. Console: list with filters, transcript, timeline, ledger, live TMS record, takeover, manual actions, metrics. |
+| Storage | `app/storage/` (`base.py`, `query.py`, `sqlite.py`, `mongo.py`) | One small `Store` interface (insert, find, update, count, group, leases, key-value) with neutral filters (`ne`, `lt`, `in_`, `contains`, `$or`). Two backends: SQLite for local runs and tests, MongoDB Atlas when `MONGODB_URI` is set. A contract test suite runs on both. |
+| Landing, console & chat | `app/static/*.html` | No-build HTML + vanilla JS, light and dark themes, all data rendered as text (no `innerHTML`). Landing: live aggregate numbers from `/api/public/summary`, tour, health. Console: KPI tiles, quick filters, search, conversation with status banner, timeline, ledger, live TMS record, takeover and desk actions, insights charts with a table view, and the customer's chat embedded beside it. Chat: suggested replies per language and step. |
 | Fake TMS | `app/testing/mock_tms.py` | In-process copy of the sandbox's behaviour (validation, 500s, lost responses, idempotent replay, no state guards, 30/min) for tests and the eval harness (`app/testing/harness.py`). |
 
 ## 3. A customer turn, end to end
@@ -117,6 +117,8 @@ erDiagram
     optouts }o--o{ conversations : "suppresses future"
 ```
 
+Each table is a SQLite table or a MongoDB collection with the same fields (`app/storage/base.py` lists them). In MongoDB, `id` is stored as `_id`; numeric ids come from a `counters` collection, and `kv` and `locks` use their key as `_id`.
+
 | Table | Key | What it holds |
 |---|---|---|
 | `conversations` | `id`; unique `token` | One per NDR conversation: shipment facts copied from the NDR (AWB, brand, reason, COD amount, address, customer name/phone), `language`, agent `state` (intent → slot / address / house / landmark / pincode → confirm → done), `status` (active, pending_write, resolved, escalated, closed, opted_out, suppressed, queued, superseded), `pending_json` (what has been collected so far), outcome, reminder count, takeover flags, timestamps for metrics. |
@@ -136,13 +138,13 @@ erDiagram
 
 | Concern | Long-running server | On Vercel |
 |---|---|---|
-| Storage | SQLite file | Postgres (`DATABASE_URL`, e.g. Neon). Same SQL, translated placeholders. Schema created on cold start under an advisory lock. |
+| Storage | SQLite file | MongoDB Atlas (`MONGODB_URI`). The same `Store` calls, compiled to MongoDB filters. Indexes (unique ones included) are created on cold start, once per schema version. A lease is one atomic upsert, so two instances can't both hold it. |
 | One turn at a time per conversation | asyncio lock | asyncio lock **plus** a database lease (`locks`), so two instances never process the same conversation at once. Lease TTL > longest turn; a crashed instance blocks a conversation only until the lease expires. |
 | 30 TMS requests/min per key | in-memory sliding window | the same window in the `tms_calls` table, guarded by a short lease. A 429's `Retry-After` blocks the key for every instance. |
 | Reminders, hand-offs, write retries, polling | background loop every 15 s | `/api/cron/tick` (Vercel Cron, or any external pinger every few minutes) **and** an opportunistic pass on incoming requests, at most every 20 s, run by one instance at a time. A customer who writes while their write-back is parked triggers that retry on their own turn. |
 | Console live updates | server-sent events | polling every 5 s (an event stream would pin a function open, and events don't cross instances). |
 
-Tested by running the whole suite on both SQLite and Postgres, by a test that serves one conversation from two app instances (including two simultaneous "yes" confirmations: one booking), and by the live sandbox scenarios against `VERCEL=1` + Postgres + two worker processes ([report](eval/results/live_smoke_serverless.md): 10/10, zero 429s).
+Tested by running the whole suite on both SQLite and MongoDB (`TEST_MONGODB_URI=mongomock`, or a real cluster, which uses only the `ndr_rescue_test` database), by storage contract tests on both backends, by a test that serves one conversation from two app instances (including two simultaneous "yes" confirmations: one booking), and by the live sandbox scenarios against the Vercel deployment (10/10).
 
 ## 6. Trade-offs
 
@@ -155,7 +157,7 @@ Tested by running the whole suite on both SQLite and Postgres, by a test that se
 | **Deterministic idempotency keys** (`ndr-<id>-<action>-v<n>`) | Even if our database were lost, a retry would reuse the key. `n` moves only after a definitive 4xx, so a corrected request isn't answered with a stale replay. | One successful write per action per NDR: a second legitimate re-schedule after a successful one goes to the desk instead. |
 | **Park writes instead of failing the turn** | The TMS is slow and flaky; the customer shouldn't have to repeat themselves. | The customer may get "we're confirming this" first and the confirmation a little later. |
 | **Single FastAPI app, database-backed coordination** | Easy to run, test and deploy on Vercel's free tier; no queue/broker to operate. | Scheduler precision on Vercel Hobby depends on traffic or an external pinger (Hobby cron runs daily). A queue (Vercel Queues, Celery) would be the next step at higher volume. |
-| **Postgres in production, SQLite locally** | Zero-setup local runs and fast tests; serverless needs shared storage. | Two backends to keep compatible: the full test suite runs on both. |
+| **MongoDB Atlas in production, SQLite locally** | Zero-setup local runs and fast tests; serverless needs shared storage, and Atlas has a free tier and a Vercel integration. | Two backends to keep compatible: one narrow `Store` interface, contract tests, and the full suite run on both. |
 | **Web chat instead of WhatsApp** | The WhatsApp Business API needs template approval and a verified number; the message model maps 1:1. | A real rollout must add template messages for the first contact and the 24-hour session rule. |
-| **Phone + brand suppression skipped for eval starts** | The sandbox gives every created NDR the same phone number; a STOP in one test would silence all others. | Applies only to `/api/eval/*`; real ingestion always enforces it. |
+| **Phone + brand suppression skipped for eval and console-demo starts** | The sandbox gives every created NDR the same phone number; a STOP in one test or demo would silence all others. | Applies only to `/api/eval/*` and **New demo NDR**; a STOP still ends its own conversation, and polled or webhook NDRs always enforce it. |
 | **Vanilla HTML console** | No build step, loads anywhere, small. | Less polished UI than a component framework. |

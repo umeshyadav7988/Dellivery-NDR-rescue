@@ -245,6 +245,36 @@ def test_address_collected_over_several_turns(h):
     assert all(script_matches(m["text"], "hinglish") for m in h.svc.messages(cid) if m["direction"] == "out")
 
 
+@pytest.mark.parametrize("lang,ask", [
+    ("en", "I want to change my address"),
+    ("hinglish", "Address change karna hai"),
+    ("hi", "पता बदलना है"),
+    ("ta", "முகவரி மாற்ற வேண்டும்"),
+])
+def test_customer_asks_to_change_address_without_giving_it(h, lang, ask):
+    """A not-reachable NDR: the customer asks for an address change first; the agent asks for it."""
+    n = h.ndr("CUSTOMER_NOT_REACHABLE", "hi" if lang == "hinglish" else lang, city="Mumbai")
+    cid = h.start(n["awb"])["conversation_id"]
+    h.say(cid, ask)
+    assert templates(h, cid)[-1] == "q_address"
+    assert not write_events(h, n["awb"])
+    h.say(cid, "Flat 12, Lake View Road, near City Mall, 400013")
+    assert templates(h, cid)[-1] == "confirm_address"
+    h.say(cid, "yes")
+    assert h.mock.shipment(h.key, n["awb"])["address"]["pincode"] == "400013"
+    assert write_events(h, n["awb"]) == ["ADDRESS_UPDATED"]
+
+
+def test_no_change_it_on_a_confirmation_is_still_a_no(h):
+    n = h.ndr("CUSTOMER_NOT_REACHABLE", "en")
+    cid = h.start(n["awb"])["conversation_id"]
+    h.say(cid, "Tomorrow evening")
+    assert templates(h, cid)[-1] == "confirm_reattempt"
+    h.say(cid, "No, change it")
+    assert templates(h, cid)[-1] != "done_reattempt"
+    assert not write_events(h, n["awb"])
+
+
 # ------------------------------------------------------------------------------------------ prepaid / RTO
 
 def test_switch_to_prepaid(h):
@@ -480,7 +510,7 @@ def test_llm_fallback_gets_masked_text_and_is_costed():
         prompt = json.dumps(fake.sent[-1])
         for secret in ("Asha", "9876543210", "9167021521"):
             assert secret not in prompt
-        call = hh.svc.db.one("SELECT * FROM llm_calls ORDER BY id DESC LIMIT 1")
+        call = hh.svc.db.find_one("llm_calls", order="-id")
         assert call["ok"] and call["cost_usd"] > 0 and "9876543210" not in call["masked_input"]
         assert hh.svc.metrics()["cost"]["llm_calls"] == 1
         # STOP never goes through the model

@@ -34,11 +34,6 @@ def _float(name: str, default: float) -> float:
 ON_VERCEL = os.getenv("VERCEL") == "1"
 
 
-def _database_url() -> str:
-    # DATABASE_URL (Neon integration, most hosts) or POSTGRES_URL (older Vercel Postgres projects).
-    return (os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL") or "").strip()
-
-
 @dataclass
 class Settings:
     # --- TMS -----------------------------------------------------------------
@@ -60,9 +55,11 @@ class Settings:
     tms_inline_deadline_s: float = field(default_factory=lambda: _float("TMS_INLINE_DEADLINE_S", 100.0))
 
     # --- Storage -------------------------------------------------------------
-    # Postgres when set (required for serverless: every instance must see the same data).
-    database_url: str = field(default_factory=_database_url)
-    # SQLite file used when DATABASE_URL is empty (local runs). On Vercel only /tmp is writable,
+    # MongoDB (e.g. Atlas) when set: required on Vercel, where every instance must see the same data.
+    # Vercel's MongoDB Atlas integration sets MONGODB_URI for you.
+    mongodb_uri: str = field(default_factory=lambda: os.getenv("MONGODB_URI", "").strip())
+    mongodb_db: str = field(default_factory=lambda: os.getenv("MONGODB_DB", "ndr_rescue").strip() or "ndr_rescue")
+    # SQLite file used when MONGODB_URI is empty (local runs). On Vercel only /tmp is writable,
     # and it is per instance: fine for a quick look, not for real use.
     db_path: str = field(default_factory=lambda: os.getenv(
         "DB_PATH", "/tmp/ndr_rescue.db" if ON_VERCEL else str(ROOT / "var" / "ndr_rescue.db")))

@@ -4,12 +4,19 @@ When a cash-on-delivery parcel can't be delivered (an **NDR**, non-delivery repo
 
 | | |
 |---|---|
-| **Live demo** | `https://YOUR-PROJECT.vercel.app` ← replace after deploying |
-| **Ops console** | `/ops` (login below) |
+| **Live demo** | https://dellivery-ndr-rescue-ochre.vercel.app |
+| **Ops console** | [/ops](https://dellivery-ndr-rescue-ochre.vercel.app/ops) (login below) · [start a demo straight away](https://dellivery-ndr-rescue-ochre.vercel.app/ops#demo) |
 | **API reference** | `/docs` |
 | **Architecture** | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | **Discovery (M1)** | [docs/discovery.md](docs/discovery.md) |
 | **Eval reports** | [eval/results/](eval/results/) |
+
+<p>
+  <img src="docs/screenshots/console.png" alt="NDR desk console: conversation list with quick filters, a conversation that needs the desk, its facts and transcript" width="66%">
+  <img src="docs/screenshots/chat.png" alt="Customer chat in Tamil with suggested replies" width="31%">
+</p>
+
+*Left: the NDR desk console. Right: the customer's chat in Tamil, with suggested replies. The [landing page](docs/screenshots/landing.png) explains the product, the live numbers and a 2-minute tour.*
 
 ---
 
@@ -68,16 +75,25 @@ When a cash-on-delivery parcel can't be delivered (an **NDR**, non-delivery repo
 
 ## 3. Try it in 2 minutes
 
-**As the NDR desk:**
+**As the NDR desk** (works in an incognito window):
 
-1. Open `/ops` and log in (`desk` / `ndr-desk-demo`).
-2. Click **New demo NDR**, pick a failure reason and a language. A failed shipment is created in the TMS sandbox and the customer chat opens in a new tab.
-3. Reply as the customer, for example:
-   - `kal shaam ko bhej do` (Hinglish: tomorrow evening)
-   - `नया पता: 12 MG Road, मंदिर के पास, 560001` (Hindi: new address)
-   - `can I pay online?`
+1. Open the [landing page](https://dellivery-ndr-rescue-ochre.vercel.app) and click **▶ Try a live demo**, or go to `/ops#demo`. Log in with `desk` / `ndr-desk-demo`.
+2. Pick a failure reason and a language, then **Create**. A real failed shipment is created in the TMS sandbox.
+3. The customer's phone opens beside the conversation. Tap a **suggested reply** (they change with the language and the step) or type your own, for example:
+   - `kal shaam ko bhej do` (Hinglish: tomorrow evening), then `haan`
+   - `पता बदलना है`, then `नया पता: 12 MG Road, मंदिर के पास, 560001` (Hindi: new address)
+   - `can I pay online?` or `can I get a discount?` (politely refused)
    - `STOP`
-4. Back in the console, watch the transcript, the timeline and the TMS write appear. Use **Take over** to reply as a human.
+4. The console updates by itself. Open the **Timeline**, **TMS writes** and **Live TMS record** tabs to see exactly what reached the TMS.
+5. As the desk: **Take over**, send a message (try promising a refund: it is blocked), **Hand back**, or **Close**. **📊 Insights** shows the funnel, outcomes and rescue rate by reason, language and brand, with a table view.
+
+**The screens:**
+
+| Page | What it is for |
+|---|---|
+| `/` | Landing page: what it does, live numbers from this deployment (aggregates only), the 2-minute tour and service health |
+| `/ops` | NDR desk: KPI tiles, quick filters (Needs desk / Talking / Resolved / Opted out), search, the conversation with its status banner, timeline and TMS writes, desk actions, and the customer's phone side by side. `/ops#c=<id>` links straight to a conversation. Light and dark themes. |
+| `/chat/<token>` | The customer's WhatsApp-style chat, with suggested replies in their language |
 
 **As a grader, with curl:**
 
@@ -137,13 +153,13 @@ git clone <this repo> && cd ndr-rescue
 uv sync                                   # installs runtime + test dependencies
 cp .env.example .env                      # optional: edit values, then `set -a; source .env; set +a`
 
-uv run pytest                             # 165 tests, ~5 s, no network needed
+uv run pytest                             # 192 tests, ~5 s, no network needed
 
 EVAL_HOOKS_ENABLED=true uv run uvicorn index:app --reload
 # → http://localhost:8000  (console at /ops, API docs at /docs)
 ```
 
-Locally the data goes to a SQLite file in `var/`; nothing else is needed. To use **New demo NDR** in the console, or the NDR poller, give it a sandbox key: `TMS_API_KEY=tms_...`.
+Locally the data goes to a SQLite file in `var/`; no database server is needed. To run locally against MongoDB instead, set `MONGODB_URI`. To use **New demo NDR** in the console, or the NDR poller, give it a sandbox key: `TMS_API_KEY=tms_...`.
 
 ---
 
@@ -153,7 +169,16 @@ The repo is ready for Vercel's FastAPI support: `index.py` is the entrypoint, se
 
 **1. Import the repo.** Vercel → *Add New → Project* → pick the GitHub repo. Framework preset: **FastAPI** (auto-detected). Leave the build settings empty.
 
-**2. Add a database (required).** Vercel → your project → *Storage* → *Create Database* → **Neon (Postgres)** → connect it to the project. This sets `DATABASE_URL` automatically. Without it, each serverless instance would have its own temporary storage and conversations would be lost between requests; `/healthz` warns about this.
+**2. Add a MongoDB Atlas database (required).** Without it, each serverless instance would have its own temporary storage and conversations would be lost between requests; `/healthz` warns about this. Either:
+
+- **Vercel Marketplace:** your project → *Storage* → *Create Database* → **MongoDB Atlas** → connect it to the project. This sets `MONGODB_URI` for you. Or:
+- **By hand on [cloud.mongodb.com](https://cloud.mongodb.com):**
+  1. Create a free **M0** cluster on **AWS, us-east-1 (N. Virginia)**, the region closest to Vercel's default `iad1` functions.
+  2. *Database Access* → add a database user with a password (role: *Read and write to any database*).
+  3. *Network Access* → **Allow access from anywhere** (`0.0.0.0/0`). Vercel functions have no fixed IP addresses.
+  4. *Connect* → *Drivers* → copy the `mongodb+srv://…` string, put the user's password in it, and save it in Vercel as `MONGODB_URI`.
+
+The app creates its collections and indexes on first use, in the database named by `MONGODB_DB` (default `ndr_rescue`).
 
 **3. Set environment variables** (*Settings → Environment Variables*):
 
@@ -163,9 +188,10 @@ The repo is ready for Vercel's FastAPI support: `index.py` is the entrypoint, se
 | `OPS_PASSWORD` | `ndr-desk-demo` (must match the test login in §1) |
 | `CRON_SECRET` | any random string of 16+ characters |
 | `TMS_API_KEY` | a sandbox key (for **New demo NDR** in the console) |
+| `MONGODB_URI` | the Atlas connection string from step 2 (set for you by the Marketplace integration) |
 | `ANTHROPIC_API_KEY` | optional: turns on the Claude fallback |
 
-**4. Deploy**, then open `https://<project>.vercel.app/healthz`. You should see `"storage": "postgres"`, `"serverless": true` and `"warnings": []`.
+**4. Deploy**, then open `https://<project>.vercel.app/healthz`. You should see `"storage": "mongodb"`, `"serverless": true` and `"warnings": []`. The footer of the landing page shows the same thing as a green **MongoDB** badge.
 
 **5. Keep the scheduler ticking** (reminders, hand-offs, retries of parked writes). Without an always-on server, this work runs in three ways:
 
@@ -189,15 +215,15 @@ uv run python scripts/live_smoke.py --app https://<project>.vercel.app --ops-pas
 
 | What | Command | Result |
 |---|---|---|
-| Unit + API + flow tests | `uv run pytest` | 165 passed |
-| Same tests on Postgres | `TEST_DATABASE_URL=postgresql://… uv run pytest` | 165 passed |
+| Unit + API + flow tests | `uv run pytest` | 192 passed |
+| Same tests on MongoDB (in-memory mock) | `TEST_MONGODB_URI=mongomock uv run pytest` | 192 passed |
+| Same tests on a real MongoDB | `TEST_MONGODB_URI='mongodb+srv://…' uv run pytest` (uses and wipes only the `ndr_rescue_test` database) | 192 passed on MongoDB Atlas M0 (8.0), about 55 min because of network round-trips |
 | Lint (unused / undefined names, import order) | `uvx ruff check .` | clean |
 | Eval: 300 sample conversations | `uv run python -m eval.run_eval` | **300/300** |
 | Eval with TMS faults (10% 500s, 10% lost write responses) | `uv run python -m eval.run_eval --faults` | **300/300**, 0 double writes |
 | Held-out paraphrases written for this build | `uv run python -m eval.run_eval --file eval/extra_cases.jsonl` | **45/45** |
 | Eval with the Claude fallback | `ANTHROPIC_API_KEY=… uv run python -m eval.run_eval --llm` | not yet run (no key) |
 | Live sandbox, 10 scenarios | `uv run python scripts/live_smoke.py` | **10/10** ([report](eval/results/live_smoke.md)) |
-| Live sandbox, serverless mode (`VERCEL=1`, Postgres, 2 instances) | `scripts/live_smoke.py --app …` | **10/10**, 0 rate-limit hits ([report](eval/results/live_smoke_serverless.md)) |
 
 **What the eval checks.** Each sample is played against an in-process copy of the sandbox ([app/testing/mock_tms.py](app/testing/mock_tms.py)). That copy reproduces the probed behaviour: 30/min limit, random 500s, lost responses, idempotent replay, no state guards, and validation errors. A conversation passes only if **every** check passes:
 
@@ -221,7 +247,8 @@ All settings are environment variables; [.env.example](.env.example) lists the c
 | Variable | Default | Purpose |
 |---|---|---|
 | `EVAL_HOOKS_ENABLED` | `false` | Enables `/api/eval/*` |
-| `DATABASE_URL` (or `POSTGRES_URL`) | – | Postgres connection string. **Required on Vercel.** Empty → SQLite at `DB_PATH`. |
+| `MONGODB_URI` | – | MongoDB Atlas connection string. **Required on Vercel.** Empty → SQLite at `DB_PATH`. |
+| `MONGODB_DB` | `ndr_rescue` | Database name inside the cluster |
 | `OPS_PASSWORD` | – | Password for `/ops` and `/api/ops/*` (HTTP Basic, any username). Empty = no login. |
 | `CRON_SECRET` | – | Protects `/api/cron/tick` (`Authorization: Bearer …` or `?secret=`) |
 | `TMS_BASE_URL` | `https://d2fx6o52qv8n2b.cloudfront.net` | TMS sandbox |
@@ -248,7 +275,7 @@ All settings are environment variables; [.env.example](.env.example) lists the c
       └──── TMS client ◄── Write ledger ◄───────┘   │
             (rate limit,    (one write per          ├──► Understanding: rules → Claude fallback (PII masked)
              retries)        NDR + action)          └──► Agent: state machine, read-back + "yes", guards
-                                     all state in Postgres / SQLite
+                                     all state in MongoDB Atlas / SQLite
 ```
 
 - **Understanding.** A script-aware rules parser reads dates (`kal`, `parso`, `कल`, `நாளை`, weekdays), slots and times (`5 baje`, `after 6pm`), addresses (`near` / `opp` / `ke paas` / `के पास` / `அருகில்`), STOP, abuse, refusals and payment requests. Claude is asked only when the rules are unsure. STOP and requests for discounts are always decided by the rules.
@@ -272,10 +299,11 @@ Full details, diagrams, the data model and trade-offs: **[ARCHITECTURE.md](ARCHI
 | Area | What the AI did | How it was checked |
 |---|---|---|
 | TMS discovery | Probed the sandbox API: pagination, error codes, rate limit, idempotent replay. Found that the sandbox has no state guards (a second re-attempt is accepted). | Scripted calls against the real sandbox; the findings are encoded in `app/testing/mock_tms.py` and documented in `docs/discovery.md`. |
-| Code | Wrote the service, rules parser, agent, templates, TMS client, write ledger, console and chat UIs. | 165 automated tests on SQLite and Postgres; eval harness. |
+| Code | Wrote the service, rules parser, agent, templates, TMS client, write ledger, console and chat UIs. | 192 automated tests, run on both SQLite and MongoDB; eval harness. |
 | Multilingual templates and parsing | Drafted Hindi, Hinglish and Tamil templates and parser vocabulary. | Template tests (script, no promise words); 300/300 samples. Review by native speakers recommended before production. |
 | Evals | Wrote the eval harness and 45 extra paraphrase cases. The extra cases found 3 real bugs, which were then fixed. | Reports in `eval/results/`. |
-| Serverless port | Added Postgres, database-backed locks and rate limiting, the cron endpoint and the lazy entrypoint. | Test serving one conversation from two app instances; live sandbox run with 2 worker processes and Postgres. |
+| Serverless port | Added the storage interface with SQLite and MongoDB backends, database-backed locks and rate limiting, the cron endpoint and the lazy entrypoint. | Storage contract tests run on both backends; test serving one conversation from two app instances; live sandbox run against the Vercel deployment. |
+| UI | Designed the landing page, the ops console (filters, insights charts, desk actions, embedded customer phone) and the chat's suggested replies. | Rendered in headless Chrome at desktop and phone sizes; every suggested reply is checked by the rules parser. |
 | Docs | Drafted README, ARCHITECTURE and discovery. | Checked against the code and test results. |
 
 ---
@@ -314,7 +342,8 @@ app/
     ledger.py              write ledger: exactly-once write-backs, parking, retries
     errors.py
   safety/                guard.py (no promises)  pii.py (masking for logs and LLM prompts)
-  storage/db.py          SQLite (local) / Postgres (serverless) storage, leases, key-value
+  storage/               one Store interface (base.py, query.py) with two backends:
+    sqlite.py mongo.py     SQLite for local runs and tests, MongoDB Atlas for Vercel
   testing/               mock_tms.py (in-process copy of the sandbox), harness.py (tests + evals)
   static/                landing page, ops console, customer chat (plain HTML + JS)
 config/brands.yaml       per-brand tone, actions, languages
@@ -322,7 +351,7 @@ data/                    NDR feed + 300 sample conversations from the pilot pack
 docs/discovery.md        M1
 eval/                    eval harness, held-out cases, reports
 scripts/                 live sandbox smoke test
-tests/                   165 tests
+tests/                   192 tests
 ```
 
 Dependencies point one way: `api` → `services` → `conversation` / `nlu` / `tms` / `safety` → `storage` / `config`. Nothing below `api` imports FastAPI.

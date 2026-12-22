@@ -152,7 +152,9 @@ def test_cron_endpoint_requires_secret_and_runs_scheduler():
 
 
 def test_opportunistic_tick_sends_due_reminders_on_other_traffic():
-    h = build_harness(settings_over={"opportunistic_tick_s": 1.0})
+    # The throttle runs on wall-clock time: keep the window wide so a slow database (real MongoDB
+    # Atlas over the network) cannot let it lapse between the two requests below.
+    h = build_harness(settings_over={"opportunistic_tick_s": 600.0})
     try:
         idle = h.start(h.ndr("CUSTOMER_NOT_REACHABLE", "en")["awb"])["conversation_id"]
         h.clock.advance(10_000)
@@ -204,9 +206,9 @@ def test_health_warns_about_ephemeral_storage_on_vercel():
     h = build_harness(settings_over={"on_vercel": True, "live_stream": False})
     try:
         hz = h.client.get("/healthz").json()
-        assert hz["serverless"] and hz["storage"] in ("sqlite", "postgres") and not hz["live_stream"]
+        assert hz["serverless"] and hz["storage"] in ("sqlite", "mongodb") and not hz["live_stream"]
         if hz["storage"] == "sqlite":
-            assert any("DATABASE_URL" in w for w in hz["warnings"])
+            assert any("MONGODB_URI" in w for w in hz["warnings"])
         assert any("CRON_SECRET" in w for w in hz["warnings"])
         assert h.client.get("/api/ops/stream").status_code == 404
     finally:

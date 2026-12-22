@@ -19,7 +19,8 @@ import time
 from dataclasses import dataclass
 from typing import Callable
 
-from app.storage import Database
+from app.storage import Store
+from app.storage.query import in_, lte
 from app.tms.client import TmsClient, TmsClientError, TmsError
 
 log = logging.getLogger("writes")
@@ -42,7 +43,7 @@ class WriteOutcome:
 
 
 class WriteLedger:
-    def __init__(self, db: Database, tms_for: Callable[[str], TmsClient], *, now: Callable[[], float] = time.time,
+    def __init__(self, db: Store, tms_for: Callable[[str], TmsClient], *, now: Callable[[], float] = time.time,
                  inline_deadline_s: float = 100.0, on_event=None):
         self.db = db
         self.tms_for = tms_for
@@ -51,12 +52,12 @@ class WriteLedger:
         self.on_event = on_event or (lambda *a, **k: None)
 
     def succeeded(self, tenant: str, ndr_id: str, action: str) -> dict | None:
-        return self.db.one("SELECT * FROM writes WHERE tenant=? AND ndr_id=? AND action=? AND status='succeeded' "
-                           "ORDER BY id DESC LIMIT 1", (tenant, ndr_id, action))
+        return self.db.find_one("writes", {"tenant": tenant, "ndr_id": ndr_id, "action": action, "status": "succeeded"},
+                                order="-id")
 
     def in_flight(self, tenant: str, ndr_id: str, action: str) -> dict | None:
-        return self.db.one("SELECT * FROM writes WHERE tenant=? AND ndr_id=? AND action=? AND status IN "
-                           "('pending','retrying') ORDER BY id DESC LIMIT 1", (tenant, ndr_id, action))
+        return self.db.find_one("writes", {"tenant": tenant, "ndr_id": ndr_id, "action": action,
+                                           "status": in_(["pending", "retrying"])}, order="-id")
 
     async def execute(self, conv: dict, action: str, payload: dict) -> WriteOutcome:
         assert action in ACTIONS, action
@@ -68,8 +69,8 @@ class WriteLedger:
                                 idem_key=done["idem_key"])
         row = self.in_flight(tenant, ndr_id, action)
         if row is None:
-            gen = 1 + (self.db.one("SELECT COUNT(*) AS n FROM writes WHERE tenant=? AND ndr_id=? AND action=? AND "
-                                   "status='rejected'", (tenant, ndr_id, action)) or {"n": 0})["n"]
+            gen = 1 + self.db.count("writes", {"tenant": tenant, "ndr_id": ndr_id, "action": action,
+                                               "status": "rejected"})
             key = f"ndr-{ndr_id}-{action}-v{gen}"
             now = self.now()
             self.db.insert_ignore("writes", {
@@ -77,7 +78,7 @@ class WriteLedger:
                 "action": action, "idem_key": key, "payload_json": payload, "status": "pending",
                 "attempts": 0, "created_at": now, "updated_at": now,
             })
-            row = self.db.one("SELECT * FROM writes WHERE tenant=? AND idem_key=?", (tenant, key))
+            row = self.db.find_one("writes", {"tenant": tenant, "idem_key": key})
         return await self.attempt(row, conv["tms_key"], background=False)
 
     async def attempt(self, row: dict, tms_key: str, *, background: bool, deadline_s: float | None = None) -> WriteOutcome:
@@ -134,5 +135,6 @@ class WriteLedger:
         return WriteOutcome("succeeded", res.data, replayed=res.replayed, write_id=row["id"], idem_key=key)
 
     def due_retries(self, limit: int = 20) -> list[dict]:
-        return self.db.query("SELECT * FROM writes WHERE status='retrying' AND (next_retry_at IS NULL OR next_retry_at <= ?) "
-                             "ORDER BY next_retry_at LIMIT ?", (self.now(), limit))
+        return self.db.find("writes", {"status": "retrying", "$or": [{"next_retry_at": None},
+                                                                     {"next_retry_at": lte(self.now())}]},
+                            order="next_retry_at", limit=limit)

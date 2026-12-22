@@ -6,7 +6,7 @@
     "faults_injected": false,
     "llm_mode": "off",
     "simulated_today": "2026-12-21",
-    "seconds": 1.2
+    "seconds": 1.0
   },
   "by_action": {
     "address_update": {

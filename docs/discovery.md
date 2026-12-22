@@ -71,7 +71,7 @@ The eval harness reports offline numbers: 300/300 gold outcomes, also with 10% T
 | PII leaks to the AI vendor. | Pseudonymisation before the call and masked prompt logs. The LLM is optional (`LLM_MODE=off` runs fully on rules). |
 | Promises (refund, discount, free delivery). | Templates are reviewed and tested in all four languages. A runtime filter blocks bot and desk messages, and customer requests get a fixed no-promise reply. |
 | Messaging after STOP. | Checked before every send, reminder and restart. Opt-out also goes to the TMS. Phone+brand suppression applies to new shipments. |
-| The sandbox reuses one phone number for every created NDR. | Phone suppression is skipped only for the eval hooks. In production it applies. |
+| The sandbox reuses one phone number for every created NDR. | Cross-shipment phone suppression is skipped for the eval hooks and console demo NDRs (otherwise one STOP would silence every later test). STOP still ends its own conversation, and it applies to polled and webhook NDRs. |
 | Re-attempt success needs a delivery outcome the sandbox doesn't expose. | Track booked re-attempts now. Ask the TMS team for a delivery event or poll shipment status after the slot. |
 | Pincode is valid but the city text is stale. | The pincode endpoint decides serviceability. City comes from the TMS record. Ask the TMS for pincode → city. |
 | Desk agents edit in the TMS directly and bypass the ledger. | Console actions go through the ledger. Ask the TMS team for server-side state guards (one open re-attempt per shipment). |

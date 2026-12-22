@@ -12,6 +12,7 @@ from collections import deque
 from typing import Awaitable, Callable
 
 from app.config import settings as default_settings
+from app.storage.query import gt, lte
 from app.tms.errors import TmsUnavailable, key_ref
 
 
@@ -94,13 +95,13 @@ class DbRateLimiter:
             wait = 0.1  # lease busy: another instance is taking a slot right now
             if self.db.try_lock(self._lock_name, owner, 5.0):
                 try:
-                    self.db.execute("DELETE FROM tms_calls WHERE tenant = ? AND at <= ?", (self.tenant, now - self.window))
+                    self.db.delete("tms_calls", {"tenant": self.tenant, "at": lte(now - self.window)})
                     blocked = float(self.db.kv_get(self._block_key, "0") or 0)
                     if now < blocked:
                         wait = blocked - now
                     else:
-                        sent = [r["at"] for r in self.db.query(
-                            "SELECT at FROM tms_calls WHERE tenant = ? ORDER BY at", (self.tenant,))]
+                        sent = [r["at"] for r in self.db.find("tms_calls", {"tenant": self.tenant}, order="at",
+                                                              fields=["at"])]
                         if len(sent) < limit:
                             self.db.insert("tms_calls", {"tenant": self.tenant, "at": now})
                             return
@@ -118,9 +119,7 @@ class DbRateLimiter:
             self.db.kv_set(self._block_key, str(until))
 
     def usage(self) -> int:
-        r = self.db.one("SELECT COUNT(*) AS n FROM tms_calls WHERE tenant = ? AND at > ?",
-                        (self.tenant, self.clock() - self.window))
-        return r["n"] if r else 0
+        return self.db.count("tms_calls", {"tenant": self.tenant, "at": gt(self.clock() - self.window)})
 
 
 _LIMITERS: dict[str, RateLimiter] = {}

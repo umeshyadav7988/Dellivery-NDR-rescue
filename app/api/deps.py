@@ -14,7 +14,7 @@ from app.nlu.llm import LlmNlu
 from app.services import Service
 from app.services.ingest import Poller
 from app.services.scheduler import Scheduler
-from app.storage.db import Database
+from app.storage import Store
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -22,7 +22,7 @@ STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 @dataclass
 class AppContext:
     settings: Settings
-    db: Database
+    db: Store
     svc: Service
     brands: BrandRegistry
     poller: Poller | None

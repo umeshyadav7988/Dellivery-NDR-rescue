@@ -63,7 +63,7 @@ class Poller:
                     stats["seen"] += 1
                     if stats["started"] >= max_new:
                         break
-                    if db.one("SELECT 1 FROM ndr_seen WHERE tenant=? AND ndr_id=?", (self.tenant, ndr.get("ndr_id"))):
+                    if db.count("ndr_seen", {"tenant": self.tenant, "ndr_id": ndr.get("ndr_id")}):
                         continue
                     stats["new"] += 1
                     if not self.svc.brands.get(ndr.get("brand")).enabled:

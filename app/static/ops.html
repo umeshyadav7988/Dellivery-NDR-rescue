@@ -3,383 +3,854 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NDR desk · Dellivery</title>
+<meta name="robots" content="noindex">
+<title>NDR desk · NDR Rescue</title>
 <style>
   :root {
-    --bg: #f6f7f9; --panel: #fff; --ink: #1d2430; --muted: #687385; --line: #e3e6eb;
-    --accent: #1f6feb; --ok: #1a7f37; --warn: #9a6700; --bad: #cf222e; --chip: #eef1f5;
+    color-scheme: light;
+    --bg: #f3f5f8; --surface: #ffffff; --surface-2: #f7f8fa; --line: #e4e7ec; --line-2: #d3d8df;
+    --ink: #191919; --ink-2: #555d69; --ink-3: #7b8494;
+    --accent: #257de0; --accent-ink: #ffffff; --accent-soft: #e8f1fc;
+    --series-1: #257de0; --track: #edf0f4;
+    --good: #1a7f37; --good-bg: #e6f4ea; --warn: #8a5a00; --warn-bg: #fff3d6;
+    --bad: #c62828; --bad-bg: #fdecea; --info: #1f5fbf; --info-bg: #e8f1fc; --neutral-bg: #eef0f3;
+    --chat-bg: #efeae2; --bubble-in: #ffffff; --bubble-out: #d9fdd3; --bubble-desk: #e3edff;
+    --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #111315; --surface: #191919; --surface-2: #202224; --line: #2b2e33; --line-2: #3a3e45;
+      --ink: #efefef; --ink-2: #b4b9c1; --ink-3: #8b919b;
+      --accent: #338ced; --accent-ink: #ffffff; --accent-soft: #1b2a3d;
+      --series-1: #338ced; --track: #262a30;
+      --good: #4cc26a; --good-bg: #16301e; --warn: #e3b34a; --warn-bg: #33290f;
+      --bad: #ff7b72; --bad-bg: #3a1a1a; --info: #7fb4ff; --info-bg: #1b2a3d; --neutral-bg: #26292e;
+      --chat-bg: #1d2226; --bubble-in: #262b30; --bubble-out: #1f3b2c; --bubble-desk: #1e2c44;
+      --shadow: 0 1px 2px rgba(0,0,0,.4);
+    }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
-  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
-  header .sp { flex: 1; }
-  .live { font-size: 12px; color: var(--muted); }
-  .live::before { content: "●"; margin-right: 4px; color: var(--bad); }
-  .live.on::before { color: var(--ok); }
-  button, select, input, textarea { font: inherit; }
-  button { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 5px 10px; cursor: pointer; color: var(--ink); }
-  button:hover { border-color: #c4c9d1; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  button.danger { color: var(--bad); }
-  button:disabled { opacity: .5; cursor: default; }
-  select, input, textarea { border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; background: #fff; color: var(--ink); }
-  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; padding: 12px 16px 0; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
-  .card .k { font-size: 12px; color: var(--muted); }
-  .card .v { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .card .s { font-size: 11px; color: var(--muted); }
-  main { display: grid; grid-template-columns: minmax(420px, 46%) 1fr; gap: 12px; padding: 12px 16px 16px; height: calc(100vh - 160px); min-height: 520px; }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-height: 0; }
-  .filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border-bottom: 1px solid var(--line); }
-  .filters input[type=search] { flex: 1; min-width: 120px; }
-  .list { overflow: auto; flex: 1; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", "Noto Sans Tamil", sans-serif;
+         color: var(--ink); background: var(--bg); display: flex; flex-direction: column; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  a { color: var(--accent); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* ---------- buttons & inputs */
+  .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-2); background: var(--surface); border-radius: 8px;
+         padding: 7px 12px; cursor: pointer; font-weight: 500; text-decoration: none; color: var(--ink); white-space: nowrap; }
+  .btn:hover { background: var(--surface-2); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.primary:hover { filter: brightness(1.06); }
+  .btn.danger { color: var(--bad); }
+  .btn.ghost { border-color: transparent; background: transparent; }
+  .btn.small { padding: 4px 9px; font-size: 13px; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn:focus-visible, .item:focus-visible, .seg button:focus-visible, .tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  input, select, textarea { border: 1px solid var(--line-2); border-radius: 8px; padding: 7px 10px; background: var(--surface); }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+
+  /* ---------- top bar */
+  .top { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
+  .logo { width: 32px; height: 32px; border-radius: 8px; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 800; }
+  .brand b { display: block; font-size: 15px; } .brand small { color: var(--ink-3); font-size: 12px; }
+  .live { font-size: 12px; color: var(--ink-3); display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
+  .live.on i { background: var(--good); box-shadow: 0 0 0 3px var(--good-bg); }
+  .sp { flex: 1; }
+  .menu { position: relative; }
+  .menu summary { list-style: none; } .menu summary::-webkit-details-marker { display: none; }
+  .menu-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+              box-shadow: 0 8px 24px rgba(16,24,40,.14); padding: 6px; min-width: 260px; display: grid; gap: 2px; }
+  .menu-pop button, .menu-pop a, .menu-pop label { display: flex; gap: 8px; align-items: center; text-align: left; border: 0; background: none; padding: 8px 10px;
+              border-radius: 6px; cursor: pointer; color: var(--ink); text-decoration: none; font-size: 13.5px; }
+  .menu-pop button:hover, .menu-pop a:hover, .menu-pop label:hover { background: var(--surface-2); }
+  .menu-pop hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+
+  /* ---------- KPI tiles */
+  .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; padding: 12px 16px 0; }
+  .tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; box-shadow: var(--shadow); min-width: 0; }
+  .tile .k { font-size: 12px; color: var(--ink-2); }
+  .tile .v { font-size: 22px; font-weight: 650; margin-top: 2px; }
+  .tile .s { font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ---------- workspace */
+  .work { flex: 1; min-height: 0; display: grid; grid-template-columns: 340px minmax(0, 1fr) 380px; gap: 12px; padding: 12px 16px 16px; }
+  .work.no-phone { grid-template-columns: 340px minmax(0, 1fr); }
+  .pane { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* list */
+  .seg { display: flex; gap: 4px; padding: 10px 10px 0; flex-wrap: wrap; }
+  .seg button { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 4px 10px; cursor: pointer; font-size: 12.5px; color: var(--ink-2); }
+  .seg button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .seg .n { margin-left: 4px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .seg button.on .n { color: inherit; }
+  .search { display: flex; gap: 6px; padding: 10px; }
+  .search input { flex: 1; min-width: 0; }
+  .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 0 10px 10px; }
+  .list { flex: 1; overflow: auto; border-top: 1px solid var(--line); }
+  .item { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 10px 12px; cursor: pointer; }
+  .item:hover { background: var(--surface-2); }
+  .item.sel { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+  .item .l1 { display: flex; align-items: center; gap: 8px; }
+  .item .awb { font-weight: 650; font-variant-numeric: tabular-nums; }
+  .item .time { margin-left: auto; font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+  .item .l2, .item .l3 { font-size: 12.5px; color: var(--ink-2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .l3 { color: var(--ink-3); }
+  .foot { padding: 8px 12px; font-size: 12px; color: var(--ink-3); border-top: 1px solid var(--line); }
+
+  .pill { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--neutral-bg); color: var(--ink-2); white-space: nowrap; }
+  .pill.good { background: var(--good-bg); color: var(--good); }
+  .pill.warn { background: var(--warn-bg); color: var(--warn); }
+  .pill.bad { background: var(--bad-bg); color: var(--bad); }
+  .pill.info { background: var(--info-bg); color: var(--info); }
+
+  /* detail */
+  .detail { flex: 1; overflow: auto; }
+  .dpad { padding: 16px 18px; }
+  .dhead { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .dhead h2 { margin: 0; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .dhead .sub { color: var(--ink-2); margin-top: 2px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .banner { margin-top: 14px; border-radius: var(--radius); padding: 12px 14px; display: flex; gap: 12px; align-items: flex-start; border: 1px solid transparent; }
+  .banner .ic { font-size: 18px; line-height: 1.2; }
+  .banner b { display: block; }
+  .banner.good { background: var(--good-bg); border-color: color-mix(in srgb, var(--good) 25%, transparent); }
+  .banner.warn { background: var(--warn-bg); border-color: color-mix(in srgb, var(--warn) 25%, transparent); }
+  .banner.bad { background: var(--bad-bg); border-color: color-mix(in srgb, var(--bad) 25%, transparent); }
+  .banner.info { background: var(--info-bg); border-color: color-mix(in srgb, var(--info) 25%, transparent); }
+  .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+  .fact { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+  .fact .k { font-size: 11.5px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .03em; }
+  .fact .v { margin-top: 2px; word-break: break-word; }
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 16px 0 12px; overflow-x: auto; }
+  .tabs button { border: 0; background: none; padding: 8px 12px; cursor: pointer; color: var(--ink-2); border-bottom: 2px solid transparent; white-space: nowrap; }
+  .tabs button.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+
+  .chat { background: var(--chat-bg); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow: auto; }
+  .msg { max-width: 78%; padding: 7px 10px 5px; border-radius: 10px; white-space: pre-wrap; word-break: break-word; box-shadow: 0 1px .5px rgba(0,0,0,.12); }
+  .msg.in { align-self: flex-start; background: var(--bubble-in); border-top-left-radius: 2px; }
+  .msg.out { align-self: flex-end; background: var(--bubble-out); border-top-right-radius: 2px; }
+  .msg.out.desk { background: var(--bubble-desk); }
+  .msg .who { display: block; font-size: 11.5px; font-weight: 600; color: var(--ink-2); margin-bottom: 2px; }
+  .msg .meta { display: block; font-size: 11px; color: var(--ink-3); margin-top: 3px; text-align: right; }
+
+  .tl { list-style: none; margin: 0; padding: 0 0 0 4px; }
+  .tl li { position: relative; padding: 0 0 14px 28px; }
+  .tl li::before { content: ""; position: absolute; left: 9px; top: 22px; bottom: 0; width: 2px; background: var(--line); }
+  .tl li:last-child::before { display: none; }
+  .tl .dot { position: absolute; left: 0; top: 0; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; background: var(--neutral-bg); }
+  .tl .ttl { font-weight: 600; }
+  .tl .when { font-size: 12px; color: var(--ink-3); }
+  .tl details { margin-top: 4px; } .tl summary { font-size: 12px; color: var(--ink-3); cursor: pointer; }
+  pre, code { font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: var(--surface-2); border: 1px solid var(--line); padding: 10px; border-radius: 8px; overflow: auto; white-space: pre-wrap; margin: 6px 0 0; }
   table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  th { font-size: 12px; color: var(--muted); font-weight: 500; position: sticky; top: 0; background: var(--panel); }
-  tr.row { cursor: pointer; }
-  tr.row:hover { background: #f8fafc; }
-  tr.row.sel { background: #eaf2ff; }
-  .chip { display: inline-block; padding: 1px 7px; border-radius: 10px; background: var(--chip); font-size: 12px; }
-  .st-resolved { background: #dafbe1; color: var(--ok); }
-  .st-escalated, .st-pending_write { background: #fff8c5; color: var(--warn); }
-  .st-opted_out, .st-suppressed, .st-closed { background: #ffebe9; color: var(--bad); }
-  .st-active, .st-queued { background: #ddf4ff; color: #0969da; }
-  .flag { color: var(--warn); font-weight: 600; }
-  .muted { color: var(--muted); }
-  .detail { overflow: auto; flex: 1; padding: 12px; }
-  .empty { color: var(--muted); padding: 40px; text-align: center; }
-  .dhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
-  .dhead h2 { margin: 0; font-size: 16px; }
-  .kv { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; font-size: 13px; margin-bottom: 10px; }
-  .kv dt { color: var(--muted); }
-  .kv dd { margin: 0; word-break: break-word; }
-  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 8px 0; }
-  .tabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 6px 10px; }
-  .tabs button.on { border-bottom-color: var(--accent); color: var(--accent); }
-  .chat { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: #efeae2; border-radius: 8px; max-height: 46vh; overflow: auto; }
-  .msg { max-width: 78%; padding: 6px 9px; border-radius: 8px; white-space: pre-wrap; word-break: break-word; box-shadow: 0 1px 0 rgba(0,0,0,.06); }
-  .msg.in { align-self: flex-start; background: #fff; }
-  .msg.out { align-self: flex-end; background: #d9fdd3; }
-  .msg.out.ops { background: #e7f0ff; }
-  .msg .meta { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
-  .tl { list-style: none; margin: 0; padding: 0; font-size: 13px; }
-  .tl li { padding: 5px 0; border-bottom: 1px dashed var(--line); }
-  .tl .kind { font-weight: 600; }
-  .tl code, pre { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
-  pre { background: #f6f8fa; padding: 8px; border-radius: 6px; overflow: auto; white-space: pre-wrap; margin: 4px 0; }
-  .ops-box { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; display: grid; gap: 8px; }
-  .ops-box .row2 { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .ops-box textarea { width: 100%; min-height: 54px; resize: vertical; }
-  .toast { position: fixed; bottom: 16px; right: 16px; background: #1d2430; color: #fff; padding: 8px 12px; border-radius: 6px; max-width: 420px; opacity: 0; transition: opacity .2s; pointer-events: none; }
-  .toast.show { opacity: .95; }
-  dialog { border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 320px; }
-  dialog form { display: grid; gap: 8px; }
-  .bd { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
-  .bd table td, .bd table th { padding: 3px 6px; font-size: 12px; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; height: auto; } .list { max-height: 50vh; } .bd { grid-template-columns: 1fr; } }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; color: var(--ink-3); font-weight: 600; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  .actions { margin-top: 18px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .actions h3 { margin: 0; font-size: 14px; padding: 10px 12px; background: var(--surface-2); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; }
+  .actions .body { padding: 12px; display: grid; gap: 12px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .actions textarea { flex: 1; min-height: 44px; resize: vertical; min-width: 200px; }
+  .act-pick { display: flex; gap: 6px; flex-wrap: wrap; }
+  .act-pick button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .note { font-size: 12px; color: var(--ink-3); }
+
+  /* empty / welcome */
+  .welcome { max-width: 560px; margin: 40px auto; padding: 0 20px; text-align: center; }
+  .welcome h2 { margin: 0 0 6px; font-size: 20px; }
+  .welcome p { color: var(--ink-2); margin: 0 0 16px; }
+  .steps { text-align: left; display: grid; gap: 10px; margin: 18px 0; }
+  .step { display: flex; gap: 12px; align-items: flex-start; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
+  .step .n { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+  .empty { color: var(--ink-3); padding: 28px 16px; text-align: center; font-size: 13px; }
+
+  /* phone */
+  .phone-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .phone-head b { flex: 1; }
+  .phone-wrap { flex: 1; min-height: 0; padding: 12px; background: var(--surface-2); display: flex; }
+  .phone { flex: 1; border: 8px solid #1d1f22; border-radius: 28px; overflow: hidden; background: #000; display: flex; }
+  .phone iframe { border: 0; width: 100%; height: 100%; background: #efeae2; }
+  .phone-hint { padding: 10px 12px; font-size: 12.5px; color: var(--ink-2); border-top: 1px solid var(--line); }
+
+  /* dialogs */
+  dialog { border: 1px solid var(--line); border-radius: 14px; padding: 0; background: var(--surface); color: var(--ink); box-shadow: 0 24px 48px rgba(16,24,40,.22); }
+  dialog::backdrop { background: rgba(16,24,40,.45); }
+  .dlg-h { display: flex; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+  .dlg-h h3 { margin: 0; flex: 1; font-size: 16px; }
+  .dlg-b { padding: 16px 18px; max-height: 72vh; overflow: auto; }
+  .dlg-f { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); }
+  .reasons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .choice { text-align: left; border: 1px solid var(--line-2); border-radius: var(--radius); padding: 10px 12px; background: var(--surface); cursor: pointer; display: flex; gap: 10px; align-items: flex-start; }
+  .choice:hover { background: var(--surface-2); }
+  .choice.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+  .choice .ic { font-size: 20px; } .choice b { display: block; } .choice span { font-size: 12.5px; color: var(--ink-2); }
+  .label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); margin: 14px 0 6px; }
+  .langs { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* charts */
+  .viz-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .viz { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; min-width: 0; }
+  .viz-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+  .viz-h h4 { margin: 0; font-size: 14px; flex: 1; } .viz-h .sub { font-size: 12px; color: var(--ink-3); }
+  .bars { display: grid; gap: 8px; }
+  .bar-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) 56px; align-items: center; gap: 10px; border-radius: 6px; padding: 2px 4px; outline: none; }
+  .bar-row:hover, .bar-row:focus-visible { background: var(--surface-2); }
+  .bar-row .name { font-size: 13px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-track { height: 14px; position: relative; border-left: 1px solid var(--line-2); }
+  .bar { height: 14px; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 2px; }
+  .bar-row .val { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink); text-align: right; }
+  .tip { position: fixed; z-index: 50; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px;
+         box-shadow: 0 8px 20px rgba(16,24,40,.16); padding: 8px 10px; font-size: 12.5px; min-width: 160px; display: none; }
+  .tip b { display: block; margin-bottom: 3px; } .tip .r { display: flex; justify-content: space-between; gap: 14px; color: var(--ink-2); }
+  .tip .r span:last-child { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .mini { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .mini .tile { box-shadow: none; } .mini .tile .v { font-size: 18px; }
+
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(10px); background: #1d2430; color: #fff; padding: 9px 14px; border-radius: 8px;
+           max-width: min(560px, 92vw); opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; z-index: 60; }
+  .toast.show { opacity: .97; transform: translateX(-50%); }
+  .toast.err { background: #8f1d1d; }
+  .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: s .8s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+
+  @media (max-width: 1280px) {
+    .work, .work.no-phone { grid-template-columns: 300px minmax(0, 1fr); }
+    .phone-pane { position: fixed; right: 12px; top: 70px; bottom: 12px; width: 370px; z-index: 30; box-shadow: 0 20px 40px rgba(16,24,40,.25); }
+    .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 860px) {
+    .work, .work.no-phone { grid-template-columns: 1fr; }
+    .list-pane { max-height: 45vh; }
+    .facts { grid-template-columns: 1fr 1fr; }
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .viz-grid, .reasons { grid-template-columns: 1fr; }
+    .top .hide-sm { display: none; }
+    .phone-pane { left: 12px; width: auto; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1>NDR desk</h1>
-  <span class="live" id="live">live</span>
+<header class="top">
+  <a class="brand" href="/" title="About this project"><span class="logo">N</span><span><b>NDR Rescue</b><small>Delivery desk</small></span></a>
+  <span class="live" id="live"><i></i><span>connecting…</span></span>
   <span class="sp"></span>
-  <label class="muted"><input type="checkbox" id="incEval" checked> include eval</label>
-  <button id="btnDemo">New demo NDR</button>
-  <button id="btnPoll" title="Pull new NDRs from the TMS now">Poll TMS</button>
-  <button id="btnTick" title="Run reminders / hand-offs / write retries now">Run scheduler</button>
-  <button id="btnStats">Breakdown</button>
+  <button class="btn primary" id="btnDemo">＋ New demo NDR</button>
+  <button class="btn hide-sm" id="btnInsights">📊 Insights</button>
+  <details class="menu" id="menu">
+    <summary class="btn" aria-label="More actions">More ▾</summary>
+    <div class="menu-pop">
+      <button id="btnPoll">⬇️ Pull new NDRs from the TMS</button>
+      <button id="btnTick">⏰ Run reminders &amp; retries now</button>
+      <hr>
+      <label><input type="checkbox" id="incEval" checked> Show test (eval) conversations</label>
+      <hr>
+      <a href="/" target="_blank" rel="noopener">ℹ️ About this project</a>
+      <a href="/docs" target="_blank" rel="noopener">📘 API reference</a>
+    </div>
+  </details>
 </header>
 
-<section class="metrics" id="metrics"></section>
+<section class="kpis" id="kpis" aria-label="Key numbers"></section>
 
-<main>
-  <section class="panel">
-    <div class="filters">
-      <input type="search" id="fQ" placeholder="AWB / NDR / conversation id">
-      <select id="fStatus"><option value="">any status</option>
-        <option>active</option><option>pending_write</option><option>resolved</option><option>escalated</option>
-        <option>closed</option><option>opted_out</option><option>suppressed</option><option>queued</option></select>
-      <select id="fReason"><option value="">any reason</option>
-        <option>CUSTOMER_NOT_REACHABLE</option><option>ADDRESS_ISSUE</option><option>FUTURE_DELIVERY_REQUESTED</option>
-        <option>CUSTOMER_REFUSED</option><option>COD_NOT_READY</option></select>
-      <select id="fOutcome"><option value="">any outcome</option>
-        <option>reattempt</option><option>address</option><option>prepaid</option><option>rto</option><option>opt_out</option></select>
-      <select id="fLang"><option value="">any language</option>
-        <option value="en">English</option><option value="hinglish">Hinglish</option><option value="hi">Hindi</option><option value="ta">Tamil</option></select>
-      <select id="fBrand"><option value="">any brand</option></select>
-      <label class="muted"><input type="checkbox" id="fOps"> needs ops</label>
+<div class="work no-phone" id="work">
+  <aside class="pane list-pane" aria-label="Conversations">
+    <div class="seg" id="seg" role="tablist" aria-label="Quick filters"></div>
+    <div class="search">
+      <input type="search" id="fQ" placeholder="Search AWB or NDR id" aria-label="Search">
+      <button class="btn" id="btnFilters" aria-expanded="false">Filters</button>
     </div>
-    <div class="list">
-      <table>
-        <thead><tr><th>Updated</th><th>AWB</th><th>Brand</th><th>Reason</th><th>Lang</th><th>Status</th><th>Outcome</th></tr></thead>
-        <tbody id="rows"></tbody>
-      </table>
-      <div class="empty" id="listEmpty" hidden>No conversations match.</div>
+    <div class="filters" id="filters" hidden>
+      <select id="fReason" aria-label="Failure reason"><option value="">Any reason</option></select>
+      <select id="fLang" aria-label="Language"><option value="">Any language</option></select>
+      <select id="fBrand" aria-label="Brand"><option value="">Any brand</option></select>
+      <select id="fOutcome" aria-label="Outcome"><option value="">Any outcome</option></select>
     </div>
-    <div class="muted" style="padding:6px 8px;font-size:12px" id="listFoot"></div>
-  </section>
+    <div class="list" id="list"></div>
+    <div class="foot" id="listFoot"></div>
+  </aside>
 
-  <section class="panel">
-    <div class="detail" id="detail"><div class="empty">Select a conversation.</div></div>
-  </section>
-</main>
+  <main class="pane" aria-label="Conversation">
+    <div class="detail" id="detail"></div>
+  </main>
 
-<dialog id="dlgDemo">
-  <form method="dialog" id="demoForm">
-    <strong>Create a sandbox NDR and start a conversation</strong>
-    <select name="reason_code">
-      <option>CUSTOMER_NOT_REACHABLE</option><option>ADDRESS_ISSUE</option><option>FUTURE_DELIVERY_REQUESTED</option>
-      <option>CUSTOMER_REFUSED</option><option>COD_NOT_READY</option></select>
-    <select name="language"><option value="en">English</option><option value="hi">Hindi</option><option value="ta">Tamil</option><option value="">(none)</option></select>
-    <input name="customer_name" value="Test Customer" maxlength="60">
-    <div class="row2" style="display:flex;gap:6px;justify-content:flex-end">
-      <button value="cancel" formnovalidate>Cancel</button><button value="ok" class="primary">Create</button>
-    </div>
-  </form>
+  <aside class="pane phone-pane" id="phonePane" hidden aria-label="Customer view">
+    <div class="phone-head"><b>📱 Customer's phone</b>
+      <a class="btn small" id="phoneOpen" target="_blank" rel="noopener">Open in new tab ↗</a>
+      <button class="btn small ghost" id="phoneClose" aria-label="Close customer view">✕</button></div>
+    <div class="phone-wrap"><div class="phone"><iframe id="phone" title="Customer chat"></iframe></div></div>
+    <div class="phone-hint">Reply here as the customer, or tap a suggested reply. The desk view on the left updates by itself.</div>
+  </aside>
+</div>
+
+<dialog id="dlgDemo" aria-labelledby="demoTitle">
+  <div class="dlg-h"><h3 id="demoTitle">Create a demo failed delivery</h3><button class="btn small ghost" data-close aria-label="Close">✕</button></div>
+  <div class="dlg-b">
+    <p class="note" style="margin-top:0">A real failed shipment is created in the TMS sandbox. The bot then messages the customer, and you can reply as them.</p>
+    <div class="label">Why did the delivery fail?</div>
+    <div class="reasons" id="demoReasons"></div>
+    <div class="label">Customer's language</div>
+    <div class="langs" id="demoLangs"></div>
+    <div class="label"><label for="demoName">Customer name</label></div>
+    <input id="demoName" value="Asha Verma" maxlength="60" style="width:100%">
+  </div>
+  <div class="dlg-f"><button class="btn" data-close>Cancel</button><button class="btn primary" id="demoGo">Create &amp; open chat</button></div>
 </dialog>
 
-<dialog id="dlgStats" style="width:min(1000px,95vw)">
-  <div id="statsBody"></div>
-  <form method="dialog" style="margin-top:10px;text-align:right"><button>Close</button></form>
+<dialog id="dlgInsights" aria-labelledby="insTitle" style="width:min(1060px, 96vw)">
+  <div class="dlg-h"><h3 id="insTitle">Insights</h3>
+    <button class="btn small" id="insTable" aria-pressed="false">Show as tables</button>
+    <button class="btn small ghost" data-close aria-label="Close">✕</button></div>
+  <div class="dlg-b" id="insBody"></div>
 </dialog>
 
-<div class="toast" id="toast"></div>
+<dialog id="dlgAsk" aria-labelledby="askTitle" style="width:min(440px, 94vw)">
+  <div class="dlg-h"><h3 id="askTitle"></h3></div>
+  <div class="dlg-b"><p id="askText" style="margin-top:0"></p><input id="askInput" style="width:100%"></div>
+  <div class="dlg-f"><button class="btn" data-close>Cancel</button><button class="btn primary" id="askOk">OK</button></div>
+</dialog>
+
+<div class="tip" id="tip" role="tooltip"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
-const state = { sel: null, tab: "chat", lastList: "", tms: null };
+
+// ------------------------------------------------------------------ vocabulary (human words for codes)
+const REASONS = {
+  CUSTOMER_NOT_REACHABLE: { icon: "📵", label: "Customer not reachable", hint: "The courier called; nobody answered." },
+  ADDRESS_ISSUE: { icon: "🏠", label: "Address problem", hint: "The courier couldn't find the address." },
+  FUTURE_DELIVERY_REQUESTED: { icon: "📅", label: "Wants it later", hint: "The customer asked for another day." },
+  CUSTOMER_REFUSED: { icon: "✋", label: "Refused at the door", hint: "The customer refused the parcel." },
+  COD_NOT_READY: { icon: "💵", label: "Cash not ready", hint: "No cash for cash-on-delivery." },
+};
+const LANGS = { en: "English", hinglish: "Hinglish", hi: "हिन्दी · Hindi", ta: "தமிழ் · Tamil" };
+const STATUS = {
+  active: ["Talking", "info"], queued: ["Queued (quiet hours)", "neutral"], pending_write: ["Saving to TMS", "warn"],
+  resolved: ["Resolved", "good"], escalated: ["Needs desk", "warn"], closed: ["Closed", "neutral"],
+  opted_out: ["Opted out", "bad"], suppressed: ["Suppressed (STOP)", "bad"], superseded: ["Replaced", "neutral"],
+};
+const OUTCOMES = { reattempt: "Re-attempt booked", address: "Address updated", prepaid: "Switched to prepaid", rto: "Return to origin", opt_out: "Opted out" };
+const SLOTS = { morning: "morning (9–12)", afternoon: "afternoon (12–4)", evening: "evening (4–8)" };
+const EVENTS = {
+  NDR_RECEIVED: ["📦", "Failed delivery received"], CONVERSATION_STARTED: ["💬", "Conversation started"],
+  MESSAGE_SENT: ["↗", "Message sent"], MESSAGE_RECEIVED: ["↙", "Customer replied"], UNDERSTOOD: ["🧠", "Understood the reply"],
+  TMS_WRITE_ATTEMPT: ["⇡", "Writing to the TMS"], TMS_WRITE_SUCCEEDED: ["✅", "TMS write succeeded"],
+  TMS_WRITE_RETRYING: ["⏳", "TMS busy — will retry"], TMS_WRITE_FAILED: ["❌", "TMS write failed"],
+  TMS_WRITE_REJECTED: ["⛔", "TMS rejected the write"], TMS_WRITE_SKIPPED: ["↺", "Skipped: already done"],
+  RESOLVED: ["🎉", "Resolved"], HANDED_TO_OPS: ["⚑", "Handed to the desk"], TAKEOVER: ["👤", "Desk took over"],
+  RELEASED_TO_BOT: ["🤖", "Handed back to the bot"], OPTED_OUT: ["🚫", "Customer opted out (STOP)"],
+  REMINDER_SENT: ["⏰", "Reminder sent"], CLOSED: ["■", "Conversation closed"], PINCODE_CHECKED: ["📍", "Pincode checked with TMS"],
+  PINCODE_CHECK_FAILED: ["📍", "Pincode check unavailable"], MESSAGE_BLOCKED: ["🛡", "Message blocked (promise filter)"],
+  SUPPRESSED: ["🚫", "Not contacted: opted out before"], QUEUED_QUIET_HOURS: ["🌙", "Waiting for quiet hours to end"],
+  OPS_ACTION: ["🛠", "Desk action"], CONVERSATION_SUPERSEDED: ["↻", "Replaced by a new test run"],
+};
+const reasonLabel = (r) => (REASONS[r] && REASONS[r].label) || (r || "–").replaceAll("_", " ").toLowerCase();
+const langLabel = (l) => LANGS[l] || l || "–";
+
+// ------------------------------------------------------------------ helpers
+const state = { sel: null, tab: "chat", quick: "all", tms: null, metrics: null, demoReason: "CUSTOMER_NOT_REACHABLE", demoLang: "en",
+                act: null, phoneToken: null, showMsgEvents: false, insTable: false, lastDetailKey: "" };
 
 function el(tag, attrs, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v == null || v === false) continue;
     if (k === "class") n.className = v;
+    else if (k === "style") n.style.cssText = v;
     else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
     else n.setAttribute(k, v === true ? "" : v);
   }
-  for (const c of kids.flat()) if (c != null && c !== false) n.append(c instanceof Node ? c : String(c));
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) n.append(c instanceof Node ? c : String(c));
   return n;
 }
-function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 3500); }
+function toast(msg, err) {
+  const t = $("toast"); t.textContent = msg; t.className = "toast show" + (err ? " err" : "");
+  clearTimeout(t._h); t._h = setTimeout(() => { t.className = "toast" + (err ? " err" : ""); }, err ? 6000 : 3200);
+}
 async function api(path, opts = {}) {
   const r = await fetch(path, { headers: { "content-type": "application/json" }, credentials: "same-origin", ...opts,
     body: opts.body ? JSON.stringify(opts.body) : undefined });
   const txt = await r.text();
   let data; try { data = txt ? JSON.parse(txt) : null; } catch { data = txt; }
-  if (!r.ok) throw new Error((data && (data.detail || data.error)) ? `${data.error || r.status}: ${typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail)}` : `HTTP ${r.status}`);
+  if (r.status === 401) throw new Error("Please sign in again (reload the page).");
+  if (!r.ok) {
+    const d = data && data.detail;
+    throw new Error(typeof d === "string" ? d : d ? JSON.stringify(d) : `Request failed (${r.status})`);
+  }
   return data;
 }
 const fmtTs = (t) => t ? new Date(t * 1000).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "–";
-const fmtMin = (m) => m == null ? "–" : m < 60 ? `${m} min` : `${(m / 60).toFixed(1)} h`;
-const chip = (s) => el("span", { class: `chip st-${s}` }, s || "–");
+const fmtTime = (t) => t ? new Date(t * 1000).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "";
+function ago(t) {
+  if (!t) return "";
+  const s = Date.now() / 1000 - t;
+  if (s < 45) return "just now";
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  return fmtTs(t);
+}
+const fmtMin = (m) => m == null ? "–" : m < 1 ? "< 1 min" : m < 60 ? `${Math.round(m)} min` : `${(m / 60).toFixed(1)} h`;
+const fmtNum = (n) => n == null ? "–" : Number(n).toLocaleString("en-IN");
+function fmtDate(iso) {
+  if (!iso) return "";
+  const d = new Date(iso + "T00:00:00");
+  return d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+}
+function pill(status) {
+  const [label, kind] = STATUS[status] || [status || "–", "neutral"];
+  return el("span", { class: `pill ${kind}` }, label);
+}
+function outcomeText(c) {
+  const o = c.outcome_json || {};
+  switch (c.outcome_type) {
+    case "reattempt": return `Re-attempt booked for ${fmtDate(o.date)}, ${SLOTS[o.slot] || o.slot || ""}`;
+    case "address": return `Address updated: ${[o.line1, o.landmark && "near " + o.landmark, o.pincode].filter(Boolean).join(", ")}`;
+    case "prepaid": return "Switched to prepaid: payment link sent to the customer";
+    case "rto": return "Return to origin confirmed";
+    case "opt_out": return "Customer opted out";
+    default: return OUTCOMES[c.outcome_type] || "";
+  }
+}
 
-// ---------------------------------------------------------------- metrics
-async function loadMetrics() {
-  const m = await api(`/api/ops/metrics?include_eval=${$("incEval").checked}`);
-  state.metrics = m;
+// ------------------------------------------------------------------ KPI tiles
+function renderKpis(m) {
   const c = m.cost || {};
-  const cards = [
-    ["Contacted", m.contacted, `${m.conversations} conversations`],
-    ["Replied", m.replied, m.reply_rate_pct != null ? `${m.reply_rate_pct}% reply rate` : ""],
-    ["Resolved", m.resolved, `RTO ${m.rto_confirmed}`],
-    ["Rescued", m.rescued, m.rescued_pct != null ? `${m.rescued_pct}% of contacted` : ""],
+  const tiles = [
+    ["Conversations", fmtNum(m.conversations), `${fmtNum(m.contacted)} customers contacted`],
+    ["Reply rate", m.reply_rate_pct != null ? `${m.reply_rate_pct}%` : "–", `${fmtNum(m.replied)} replied`],
+    ["Rescued", fmtNum(m.rescued), m.rescued_pct != null ? `${m.rescued_pct}% of contacted · RTO ${m.rto_confirmed}` : `RTO ${m.rto_confirmed}`],
     ["Time to resolve", fmtMin(m.median_minutes_to_resolve_from_contact), `median · p90 ${fmtMin(m.p90_minutes_to_resolve_from_contact)}`],
-    ["Needs ops", m.needs_ops, `${m.pending_write} write pending`],
-    ["Opted out", m.opted_out, `${m.closed_abusive} closed (abuse)`],
-    ["₹ / rescued", c.inr_per_rescued != null ? `₹${c.inr_per_rescued}` : "–", `₹${c.total_inr ?? 0} total · ${c.llm_calls ?? 0} LLM calls`],
+    ["Needs desk", fmtNum(m.needs_ops), `${fmtNum(m.pending_write)} saving to TMS · ${fmtNum(m.opted_out)} opted out`],
+    ["Cost per rescue", c.inr_per_rescued != null ? `₹${c.inr_per_rescued}` : "–", `₹${c.total_inr ?? 0} total · ${fmtNum(c.llm_calls ?? 0)} AI calls`],
   ];
-  $("metrics").replaceChildren(...cards.map(([k, v, s]) => el("div", { class: "card" }, el("div", { class: "k" }, k), el("div", { class: "v" }, v ?? "–"), el("div", { class: "s" }, s))));
+  $("kpis").replaceChildren(...tiles.map(([k, v, s]) => el("div", { class: "tile" }, el("div", { class: "k" }, k), el("div", { class: "v" }, v), el("div", { class: "s", title: s }, s))));
 }
 
-function showStats() {
-  const m = state.metrics; if (!m) return;
-  const tbl = (title, obj) => el("div", {}, el("strong", {}, title), el("table", {},
-    el("thead", {}, el("tr", {}, el("th", {}, ""), el("th", {}, "contacted"), el("th", {}, "resolved"), el("th", {}, "rescued"), el("th", {}, "%"))),
-    el("tbody", {}, Object.entries(obj || {}).sort((a, b) => b[1].contacted - a[1].contacted).map(([k, b]) =>
-      el("tr", {}, el("td", {}, k), el("td", {}, b.contacted), el("td", {}, b.resolved), el("td", {}, b.rescued), el("td", {}, b.rescued_pct ?? "–"))))));
-  const tms = Object.entries(m.tms || {}).map(([t, s]) => el("pre", {}, `${t}: ${s.requests} requests · ${s.ok} ok · ${s.retries} retries · 429×${s.http_429} · 5xx×${s.http_5xx} · net×${s.network_errors} · 4xx×${s.client_errors} · idempotent replays ${s.replays}`));
-  $("statsBody").replaceChildren(
-    el("div", { class: "bd" }, tbl("By reason", m.by_reason), tbl("By language", m.by_language), tbl("By brand", m.by_brand)),
-    el("p", {}, el("strong", {}, "Outcomes "), JSON.stringify(m.outcomes), el("br"),
-      el("strong", {}, "Failed attempt → first contact "), fmtMin(m.median_minutes_failed_attempt_to_first_contact),
-      el("strong", {}, " · failed attempt → resolved "), fmtMin(m.median_minutes_to_resolve_from_failed_attempt)),
-    el("strong", {}, "Cost (₹)"), el("pre", {}, JSON.stringify(m.cost, null, 2)),
-    el("strong", {}, "TMS client"), ...(tms.length ? tms : [el("div", { class: "muted" }, "no TMS traffic yet")]));
-  $("dlgStats").showModal();
+// ------------------------------------------------------------------ list
+const QUICK = [
+  ["all", "All", () => ({})],
+  ["ops", "Needs desk", () => ({ needs_ops: "true" })],
+  ["active", "Talking", () => ({ status: "active" })],
+  ["resolved", "Resolved", () => ({ status: "resolved" })],
+  ["opted_out", "Opted out", () => ({ status: "opted_out" })],
+];
+function renderSeg(m) {
+  const counts = { all: m ? m.conversations : null, ops: m ? m.needs_ops : null,
+    active: m ? (m.status_counts.active || 0) : null, resolved: m ? (m.status_counts.resolved || 0) : null,
+    opted_out: m ? (m.status_counts.opted_out || 0) : null };
+  $("seg").replaceChildren(...QUICK.map(([k, label]) => el("button", { role: "tab", "aria-selected": String(state.quick === k), class: state.quick === k ? "on" : "",
+    onclick: () => { state.quick = k; renderSeg(state.metrics); refreshAll(true); } }, label, counts[k] != null ? el("span", { class: "n" }, counts[k]) : "")));
 }
-
-// ---------------------------------------------------------------- list
 function listQuery() {
-  const p = new URLSearchParams();
+  const p = new URLSearchParams(QUICK.find((q) => q[0] === state.quick)[2]());
   const add = (k, v) => v && p.set(k, v);
-  add("q", $("fQ").value.trim()); add("status", $("fStatus").value); add("reason", $("fReason").value);
-  add("outcome", $("fOutcome").value); add("language", $("fLang").value); add("brand", $("fBrand").value);
-  if ($("fOps").checked) p.set("needs_ops", "true");
+  add("q", $("fQ").value.trim()); add("reason", $("fReason").value); add("outcome", $("fOutcome").value);
+  add("language", $("fLang").value); add("brand", $("fBrand").value);
   p.set("include_eval", $("incEval").checked);
   return p.toString();
 }
 async function loadList() {
   const data = await api(`/api/ops/conversations?${listQuery()}`);
-  const rows = data.items.map((c) => el("tr", { class: "row" + (c.id === state.sel ? " sel" : ""), "data-id": c.id, onclick: () => select(c.id) },
-    el("td", { class: "muted" }, fmtTs(c.updated_at)),
-    el("td", {}, c.awb, c.needs_ops ? el("span", { class: "flag", title: c.ops_reason || "needs ops" }, " ⚑") : "", c.takeover ? el("span", { title: "human takeover" }, " 👤") : ""),
-    el("td", {}, c.brand || "–"),
-    el("td", { class: "muted" }, (c.reason_code || "").replaceAll("_", " ").toLowerCase()),
-    el("td", {}, c.language || "–"),
-    el("td", {}, chip(c.status)),
-    el("td", {}, c.outcome_type || "")));
-  $("rows").replaceChildren(...rows);
-  $("listEmpty").hidden = rows.length > 0;
-  $("listFoot").textContent = `${data.items.length} of ${data.total}`;
+  const items = data.items.map((c) => el("button", { class: "item" + (c.id === state.sel ? " sel" : ""), "data-id": c.id, onclick: () => select(c.id) },
+    el("div", { class: "l1" }, el("span", { class: "awb" }, c.awb), pill(c.status), el("span", { class: "time" }, ago(c.updated_at))),
+    el("div", { class: "l2" }, [c.brand, reasonLabel(c.reason_code), langLabel(c.language)].filter(Boolean).join(" · ")),
+    el("div", { class: "l3" }, c.needs_ops ? `⚑ ${humanOps(c.ops_reason)}` : c.takeover ? `👤 Desk: ${c.takeover_by || "ops"}` :
+      c.outcome_type ? `✓ ${OUTCOMES[c.outcome_type] || c.outcome_type}` : c.is_eval ? "Test conversation" : `Customer ${c.customer_name_masked || ""}`)));
+  if (!items.length) {
+    const filtered = state.quick !== "all" || $("fQ").value.trim() || ["fReason", "fOutcome", "fLang", "fBrand"].some((id) => $(id).value);
+    items.push(el("div", { class: "empty" }, filtered ? "Nothing matches these filters." : "No conversations yet.",
+      filtered ? "" : el("div", { style: "margin-top:10px" }, el("button", { class: "btn primary small", onclick: openDemo }, "＋ New demo NDR"))));
+  }
+  $("list").replaceChildren(...items);
+  $("listFoot").textContent = data.total ? `Showing ${data.items.length} of ${data.total}` : "";
 }
-
-async function loadBrands() {
+function humanOps(r) {
+  return ({ no_reply: "No reply after a reminder", tms_write_failed: "TMS write failed", tms_write_rejected: "TMS rejected the change",
+    pincode_not_serviceable: "Pincode not serviceable", address_update_not_allowed: "Brand doesn't allow address changes",
+    reattempt_not_allowed: "Brand doesn't allow re-attempts", unclear: "Bot couldn't understand", abusive: "Abusive messages",
+    customer_asked_human: "Customer asked for a person" })[r] || (r ? r.replaceAll("_", " ") : "Needs the desk");
+}
+async function loadFilters() {
+  for (const [code, r] of Object.entries(REASONS)) $("fReason").append(el("option", { value: code }, r.label));
+  for (const [code, l] of Object.entries(LANGS)) $("fLang").append(el("option", { value: code }, l));
+  for (const [code, l] of Object.entries(OUTCOMES)) $("fOutcome").append(el("option", { value: code }, l));
   try {
     const b = await api("/api/ops/brands");
-    const sel = $("fBrand");
-    for (const v of Object.values(b)) if (v.name && v.name !== "default") sel.append(el("option", { value: v.name }, v.name));
+    for (const v of Object.values(b)) if (v.name && v.name !== "default") $("fBrand").append(el("option", { value: v.name }, v.name));
   } catch (e) { /* optional */ }
 }
 
-// ---------------------------------------------------------------- detail
-async function select(id) {
-  if (state.sel !== id) { state.tms = null; state.tab = "chat"; }
-  state.sel = id;
-  document.querySelectorAll("tr.row").forEach((r) => r.classList.toggle("sel", r.dataset.id === id));
-  await loadDetail();
+// ------------------------------------------------------------------ detail
+function welcome() {
+  return el("div", { class: "welcome" },
+    el("h2", {}, "Welcome to the NDR desk 👋"),
+    el("p", {}, "When a cash-on-delivery parcel fails, the bot chats with the customer in their language, agrees a fix and writes it back to the TMS. You watch, and step in when needed."),
+    el("div", { class: "steps" },
+      el("div", { class: "step" }, el("span", { class: "n" }, "1"), el("div", {}, el("b", {}, "Create a failed delivery. "), "Click ", el("i", {}, "New demo NDR"), ", pick a reason and a language.")),
+      el("div", { class: "step" }, el("span", { class: "n" }, "2"), el("div", {}, el("b", {}, "Reply as the customer. "), "The customer's phone opens on the right. Try ", el("i", {}, "“Tomorrow evening”"), ", ", el("i", {}, "“पता बदलना है”"), " or ", el("i", {}, "“STOP”"), ".")),
+      el("div", { class: "step" }, el("span", { class: "n" }, "3"), el("div", {}, el("b", {}, "Watch it land in the TMS. "), "The outcome, timeline and the exact TMS write appear here. Take over any time."))),
+    el("button", { class: "btn primary", onclick: openDemo }, "＋ New demo NDR"));
 }
 
-async function loadDetail() {
-  if (!state.sel) return;
+async function select(id) {
+  if (state.sel !== id) { state.tms = null; state.tab = "chat"; state.act = null; state.lastDetailKey = ""; }
+  state.sel = id;
+  history.replaceState(null, "", `${location.pathname}#c=${encodeURIComponent(id)}`);
+  document.querySelectorAll(".item").forEach((r) => r.classList.toggle("sel", r.dataset.id === id));
+  await loadDetail(true);
+}
+
+async function loadDetail(force) {
+  if (!state.sel) { if (!$("detail").firstChild) $("detail").replaceChildren(welcome()); return; }
   let d;
   try { d = await api(`/api/ops/conversations/${encodeURIComponent(state.sel)}`); }
   catch (e) { $("detail").replaceChildren(el("div", { class: "empty" }, e.message)); return; }
+  // Don't redraw (and lose what the desk is typing) when nothing changed.
+  const key = JSON.stringify([d.conversation.updated_at, d.messages.length, d.timeline.length, d.writes.map((w) => w.status), state.tab, state.tms, state.act, state.showMsgEvents]);
+  const typing = document.activeElement && $("detail").contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+  if (!force && (key === state.lastDetailKey || typing)) return;
+  state.lastDetailKey = key;
   const c = d.conversation;
-  const addr = c.address || {};
-  const outcome = c.outcome_json ? JSON.stringify(c.outcome_json) : "–";
-  const head = el("div", { class: "dhead" },
-    el("h2", {}, c.awb), chip(c.status), c.takeover ? el("span", { class: "chip" }, `👤 ${c.takeover_by || "ops"}`) : "",
-    c.needs_ops ? el("span", { class: "chip st-escalated" }, `⚑ ${c.ops_reason || "needs ops"}`) : "",
-    c.is_eval ? el("span", { class: "chip" }, "eval") : "",
-    el("span", { style: "flex:1" }),
-    c.chat_token ? el("a", { href: `/chat/${c.chat_token}`, target: "_blank", rel: "noopener" }, "customer chat ↗") : "");
-  const kv = el("dl", { class: "kv" },
-    ...[["Customer", `${c.customer_name || "–"} · ${c.phone_masked || ""}`], ["Brand", c.brand], ["Reason", `${c.reason_code} — “${c.courier_remark || ""}”`],
-      ["Attempt", `#${c.attempt_no ?? "?"} · ${fmtTs(c.attempted_at)}`], ["Payment", `${c.payment_mode || "–"}${c.cod_amount ? ` · ₹${c.cod_amount}` : ""}`],
-      ["Address", [addr.line1, addr.landmark && `near ${addr.landmark}`, addr.city, addr.pincode].filter(Boolean).join(", ") || "–"],
-      ["Language", `${c.language || "–"} (preferred ${c.preferred_language || "–"})`], ["State", `${c.state} · reminders ${c.reminders_sent}`],
-      ["Outcome", outcome], ["Close reason", c.close_reason || "–"], ["Source", `${c.source} · tenant ${c.tenant}`]]
-      .flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v ?? "–")]));
-
-  const tabs = el("div", { class: "tabs" }, ...[["chat", `Conversation (${d.messages.length})`], ["timeline", `Timeline (${d.timeline.length})`], ["writes", `TMS writes (${d.writes.length})`], ["tms", "TMS shipment"]]
-    .map(([k, label]) => el("button", { class: state.tab === k ? "on" : "", onclick: () => { state.tab = k; loadDetail(); } }, label)));
-
-  let body;
-  if (state.tab === "chat") {
-    body = el("div", { class: "chat", id: "chatBox" }, d.messages.length ? d.messages.map((m) =>
-      el("div", { class: `msg ${m.direction}${m.sender && m.sender !== "bot" && m.direction === "out" ? " ops" : ""}` }, m.text,
-        el("span", { class: "meta" }, `${m.sender || ""}${m.template ? " · " + m.template : ""} · ${fmtTs(m.at)}`))) : el("div", { class: "muted" }, "No messages."));
-  } else if (state.tab === "timeline") {
-    body = el("ul", { class: "tl" }, d.timeline.map((e) => el("li", {},
-      el("span", { class: "muted" }, fmtTs(e.at), " · ", e.actor, " · "), el("span", { class: "kind" }, e.kind),
-      e.detail_json && Object.keys(e.detail_json).length ? el("pre", {}, JSON.stringify(e.detail_json, null, 1)) : "")));
-  } else if (state.tab === "writes") {
-    body = d.writes.length ? el("table", {}, el("thead", {}, el("tr", {}, ...["action", "status", "attempts", "idempotency key", "last error"].map((h) => el("th", {}, h)))),
-      el("tbody", {}, d.writes.map((w) => el("tr", {}, el("td", {}, w.action), el("td", {}, chip(w.status)), el("td", {}, w.attempts),
-        el("td", {}, el("code", {}, w.idem_key)), el("td", { class: "muted", style: "white-space:normal" }, w.last_error || "")))))
-      : el("div", { class: "muted" }, "No writes yet.");
-  } else {
-    body = el("div", {}, el("button", { onclick: async () => {
-      try { state.tms = await api(`/api/ops/conversations/${encodeURIComponent(c.id)}/tms`); } catch (e) { state.tms = { error: e.message }; }
-      loadDetail(); } }, "Fetch live from TMS"),
-      state.tms ? el("pre", {}, JSON.stringify(state.tms, null, 2)) : el("p", { class: "muted" }, "Reads GET /v1/shipments/{awb} (counts against the 30 req/min budget)."));
-  }
-
-  $("detail").replaceChildren(head, kv, tabs, body, opsBox(c));
+  const scroller = $("detail"); const keepScroll = state.renderedId === c.id ? scroller.scrollTop : 0;
+  state.renderedId = c.id;
+  scroller.replaceChildren(el("div", { class: "dpad" }, header(c), banner(c), facts(c), tabs(d), tabBody(d, c), actions(c)));
+  scroller.scrollTop = keepScroll;
   const cb = $("chatBox"); if (cb) cb.scrollTop = cb.scrollHeight;
 }
 
-function opsBox(c) {
+function header(c) {
+  return el("div", { class: "dhead" },
+    el("div", { style: "flex:1;min-width:220px" },
+      el("h2", {}, c.awb),
+      el("div", { class: "sub" }, [c.brand, reasonLabel(c.reason_code), langLabel(c.language)].filter(Boolean).join(" · ")),
+      el("div", { class: "chips" }, pill(c.status), c.takeover ? el("span", { class: "pill info" }, `👤 ${c.takeover_by || "desk"}`) : "",
+        c.is_eval ? el("span", { class: "pill" }, "test") : "", c.reminders_sent ? el("span", { class: "pill" }, "⏰ reminded") : "")),
+    c.chat_token ? el("div", { class: "row" },
+      el("button", { class: "btn", onclick: () => showPhone(c.chat_token) }, "📱 Customer view"),
+      el("a", { class: "btn", href: `/chat/${c.chat_token}`, target: "_blank", rel: "noopener" }, "Open ↗")) : "");
+}
+
+function banner(c) {
+  let kind, icon, title, text;
+  if (c.status === "resolved") { kind = "good"; icon = "✅"; title = outcomeText(c); text = "Written to the TMS exactly once. See the TMS writes tab for the idempotency key."; }
+  else if (c.status === "opted_out" || c.status === "suppressed") { kind = "bad"; icon = "🚫"; title = "Customer said STOP"; text = "Opt-out recorded in the TMS. No further messages will be sent to this customer."; }
+  else if (c.needs_ops) { kind = "warn"; icon = "⚑"; title = `Needs the desk: ${humanOps(c.ops_reason)}`; text = "Take over to message the customer, or use a desk action below."; }
+  else if (c.status === "pending_write") { kind = "warn"; icon = "⏳"; title = "Saving to the TMS"; text = "The TMS was slow or down; the same write is retried with the same idempotency key, so it can never double-book."; }
+  else if (c.takeover) { kind = "info"; icon = "👤"; title = `${c.takeover_by || "The desk"} is handling this conversation`; text = "The bot is paused. Release to hand it back."; }
+  else if (c.status === "closed") { kind = "info"; icon = "■"; title = "Conversation closed"; text = c.close_reason || ""; }
+  else if (c.status === "queued") { kind = "info"; icon = "🌙"; title = "Queued for the morning"; text = "No messages during quiet hours; the opener goes out when they end."; }
+  else { kind = "info"; icon = "💬"; title = "The bot is talking to the customer"; text = c.last_customer_at && c.last_customer_at > (c.last_agent_at || 0) ? "The customer just replied." : "Waiting for the customer's reply."; }
+  return el("div", { class: `banner ${kind}` }, el("span", { class: "ic", "aria-hidden": "true" }, icon), el("div", {}, el("b", {}, title), text ? el("span", { class: "note", style: "color:inherit;opacity:.85" }, text) : ""));
+}
+
+function facts(c) {
+  const a = c.address || {};
+  const f = [
+    ["Customer", `${c.customer_name_masked || c.customer_name || "–"} · ${c.phone_masked || "no phone"}`],
+    ["Payment", `${c.payment_mode || "–"}${c.cod_amount ? ` · ₹${fmtNum(c.cod_amount)}` : ""}`],
+    ["Failed attempt", `#${c.attempt_no ?? "?"} · ${fmtTs(c.attempted_at)}`],
+    ["Courier remark", c.courier_remark ? `“${c.courier_remark}”` : "–"],
+    ["Address on order", [a.line1, a.landmark && `near ${a.landmark}`, a.city, a.pincode].filter(Boolean).join(", ") || "–"],
+    ["Source", `${c.source}${c.first_reply_at ? ` · first reply ${fmtTime(c.first_reply_at)}` : ""}`],
+  ];
+  return el("div", { class: "facts" }, f.map(([k, v]) => el("div", { class: "fact" }, el("div", { class: "k" }, k), el("div", { class: "v" }, v))));
+}
+
+function tabs(d) {
+  const t = [["chat", `Conversation (${d.messages.length})`], ["timeline", `Timeline (${d.timeline.length})`], ["writes", `TMS writes (${d.writes.length})`], ["tms", "Live TMS record"]];
+  return el("div", { class: "tabs", role: "tablist" }, t.map(([k, label]) => el("button", { role: "tab", "aria-selected": String(state.tab === k), class: state.tab === k ? "on" : "",
+    onclick: () => { state.tab = k; loadDetail(true); } }, label)));
+}
+
+function tabBody(d, c) {
+  if (state.tab === "chat") {
+    if (!d.messages.length) return el("div", { class: "empty" }, "No messages yet.");
+    return el("div", { class: "chat", id: "chatBox" }, d.messages.map((m) => {
+      const desk = m.direction === "out" && m.sender && m.sender !== "bot" && m.sender !== "system";
+      const who = m.direction === "in" ? "Customer" : desk ? `Desk · ${m.sender.replace(/^ops:/, "")}` : m.sender === "system" ? "System" : "Bot";
+      return el("div", { class: `msg ${m.direction}${desk ? " desk" : ""}` }, el("span", { class: "who" }, who), m.text, el("span", { class: "meta" }, fmtTime(m.at)));
+    }));
+  }
+  if (state.tab === "timeline") {
+    const evs = d.timeline.filter((e) => state.showMsgEvents || !["MESSAGE_SENT", "MESSAGE_RECEIVED"].includes(e.kind));
+    return el("div", {},
+      el("label", { class: "note", style: "display:flex;gap:6px;align-items:center;margin-bottom:10px" },
+        el("input", { type: "checkbox", checked: state.showMsgEvents, onchange: (e) => { state.showMsgEvents = e.target.checked; loadDetail(true); } }), "Show every message event"),
+      el("ol", { class: "tl" }, evs.map((e) => {
+        const [icon, label] = EVENTS[e.kind] || (e.kind.startsWith("OUTCOME_") ? ["✔", "Customer agreed: " + e.kind.slice(8).toLowerCase()] : ["•", e.kind.replaceAll("_", " ").toLowerCase()]);
+        const det = e.detail_json || {};
+        const extra = e.kind === "UNDERSTOOD" ? `${det.intent || ""}${det.source ? ` · via ${det.source}` : ""}${det.language ? ` · ${langLabel(det.language)}` : ""}` :
+          e.kind.startsWith("TMS_WRITE") ? [det.action, det.error || det.message].filter(Boolean).join(" · ") :
+          e.kind === "HANDED_TO_OPS" ? (det.reason || "") : e.kind === "PINCODE_CHECKED" ? `${det.pincode} · ${det.serviceable ? "serviceable" : "not serviceable"}` : "";
+        return el("li", {}, el("span", { class: "dot", "aria-hidden": "true" }, icon),
+          el("div", { class: "ttl" }, label, extra ? el("span", { class: "note", style: "font-weight:400" }, " — " + extra) : ""),
+          el("div", { class: "when" }, `${fmtTs(e.at)} · by ${e.actor}`),
+          Object.keys(det).length ? el("details", {}, el("summary", {}, "details"), el("pre", {}, JSON.stringify(det, null, 2))) : "");
+      })));
+  }
+  if (state.tab === "writes") {
+    if (!d.writes.length) return el("div", { class: "empty" }, "Nothing written to the TMS yet. Writes happen only after the customer confirms.");
+    return el("div", {}, el("p", { class: "note", style: "margin-top:0" }, "Every write carries an idempotency key. If the TMS times out, the same key is retried, so a re-attempt is never booked twice."),
+      el("table", {}, el("thead", {}, el("tr", {}, ["What", "Status", "Tries", "Idempotency key", "Last error"].map((h) => el("th", { class: h === "Tries" ? "num" : "" }, h)))),
+        el("tbody", {}, d.writes.map((w) => el("tr", {}, el("td", {}, OUTCOMES[w.action] || w.action),
+          el("td", {}, el("span", { class: `pill ${w.status === "succeeded" ? "good" : w.status === "retrying" || w.status === "pending" ? "warn" : "bad"}` }, w.status)),
+          el("td", { class: "num" }, w.attempts), el("td", {}, el("code", {}, w.idem_key)), el("td", { class: "note" }, w.last_error || ""))))));
+  }
+  return el("div", {},
+    el("p", { class: "note", style: "margin-top:0" }, "Reads the shipment straight from the TMS (GET /v1/shipments/{awb}). Uses one request of the 30-per-minute budget."),
+    el("button", { class: "btn", onclick: async (ev) => {
+      ev.target.disabled = true; ev.target.replaceChildren(el("span", { class: "spin" }), " Fetching…");
+      try { state.tms = await api(`/api/ops/conversations/${encodeURIComponent(c.id)}/tms`); } catch (e) { state.tms = { error: e.message }; }
+      loadDetail(true); } }, state.tms ? "Fetch again" : "Fetch from TMS"),
+    state.tms ? tmsView(state.tms) : "");
+}
+
+function tmsView(t) {
+  if (t.error) return el("p", { style: "color:var(--bad)" }, t.error);
+  const tl = t.timeline || t.events || [];
+  return el("div", { style: "margin-top:12px" },
+    el("div", { class: "facts" }, [["Status", t.status], ["Next attempt", t.next_attempt ? `${fmtDate(t.next_attempt.date)} · ${t.next_attempt.slot}` : "–"],
+      ["Payment", t.payment_mode || "–"]].map(([k, v]) => el("div", { class: "fact" }, el("div", { class: "k" }, k), el("div", { class: "v" }, v ?? "–")))),
+    tl.length ? el("ol", { class: "tl", style: "margin-top:14px" }, tl.map((e) => el("li", {}, el("span", { class: "dot" }, "•"),
+      el("div", { class: "ttl" }, (e.type || e.event || "").replaceAll("_", " ").toLowerCase()), el("div", { class: "when" }, e.at || e.timestamp || "")))) : "",
+    el("details", { style: "margin-top:8px" }, el("summary", { class: "note" }, "raw JSON"), el("pre", {}, JSON.stringify(t, null, 2))));
+}
+
+// ------------------------------------------------------------------ desk actions
+function actions(c) {
   const id = encodeURIComponent(c.id);
   const done = ["opted_out", "suppressed", "superseded"].includes(c.status);
-  const act = async (path, body, okMsg) => {
-    try { await api(`/api/ops/conversations/${id}/${path}`, { method: "POST", body }); toast(okMsg); }
-    catch (e) { toast(e.message); }
-    refreshAll();
+  const run = async (btn, path, body, okMsg) => {
+    btn.disabled = true;
+    try { await api(`/api/ops/conversations/${id}/${path}`, { method: "POST", body }); toast(okMsg); state.act = null; }
+    catch (e) { toast(e.message, true); }
+    btn.disabled = false; refreshAll(true);
   };
-  const msg = el("textarea", { placeholder: c.takeover ? "Message the customer as NDR desk…" : "Take over to message the customer", disabled: !c.takeover || done });
-  const today = new Date(); const iso = (d) => d.toISOString().slice(0, 10);
-  const date = el("input", { type: "date", value: iso(new Date(today.getTime() + 86400000)) });
-  const slot = el("select", {}, ...["morning", "afternoon", "evening"].map((s) => el("option", {}, s)));
-  const line1 = el("input", { placeholder: "house / street", size: 22 });
-  const lm = el("input", { placeholder: "landmark", size: 14 });
-  const pin = el("input", { placeholder: "pincode", size: 7, maxlength: 6, inputmode: "numeric" });
+  if (done) return el("div", { class: "actions" }, el("h3", {}, "🛠 Desk actions"), el("div", { class: "body note" },
+    c.status === "superseded" ? "This test conversation was replaced by a newer run." : "The customer opted out. No messages or changes can be sent."));
+
+  const msg = el("textarea", { placeholder: c.takeover ? "Write to the customer as the desk…" : "Take over first to write to the customer", disabled: !c.takeover, "aria-label": "Message to customer" });
   const notify = el("input", { type: "checkbox", checked: true });
-
-  return el("div", { class: "ops-box" },
-    el("div", { class: "row2" },
-      c.takeover ? el("button", { onclick: () => act("release", {}, "Released to bot") }, "Release to bot")
-                 : el("button", { class: "primary", disabled: done, onclick: () => act("takeover", {}, "You have taken over") }, "Take over"),
-      el("button", { class: "danger", disabled: done || c.status === "closed", onclick: () => {
-        const r = prompt("Close reason", "closed by ops"); if (r != null) act("close", { reason: r }, "Closed"); } }, "Close"),
-      el("label", { class: "muted" }, notify, " notify customer on actions")),
-    el("div", { class: "row2" }, msg, el("button", { disabled: !c.takeover || done, onclick: () => {
-      if (msg.value.trim()) act("messages", { text: msg.value.trim() }, "Sent"); } }, "Send")),
-    el("div", { class: "row2" }, el("strong", {}, "Re-attempt"), date, slot,
-      el("button", { disabled: done, onclick: () => act("actions", { type: "reattempt", date: date.value, slot: slot.value, notify_customer: notify.checked }, "Re-attempt scheduled") }, "Schedule")),
-    el("div", { class: "row2" }, el("strong", {}, "Address"), line1, lm, pin,
-      el("button", { disabled: done, onclick: () => act("actions", { type: "address", line1: line1.value, landmark: lm.value, pincode: pin.value, notify_customer: notify.checked }, "Address updated") }, "Update")),
-    el("div", { class: "row2" },
-      el("button", { disabled: done, onclick: () => act("actions", { type: "prepaid", notify_customer: notify.checked }, "Payment link requested") }, "Switch to prepaid"),
-      el("button", { class: "danger", disabled: done, onclick: () => { if (confirm("Confirm return to origin?")) act("actions", { type: "rto", notify_customer: notify.checked }, "RTO confirmed"); } }, "Confirm RTO")),
-    el("div", { class: "muted", style: "font-size:12px" }, "Writes go through the same idempotent ledger as the bot: a shipment is never re-attempted twice. Messages are blocked if they promise refunds, discounts or free delivery."));
+  const pick = (k) => { state.act = state.act === k ? null : k; loadDetail(true); };
+  const picks = [["reattempt", "📅 Re-schedule"], ["address", "🏠 Change address"], ["prepaid", "💳 Switch to prepaid"], ["rto", "↩ Return to origin"]];
+  let form = "";
+  if (state.act === "reattempt") {
+    const t = new Date(); t.setDate(t.getDate() + 1); if (t.getDay() === 0) t.setDate(t.getDate() + 1);
+    const date = el("input", { type: "date", value: t.toISOString().slice(0, 10), "aria-label": "Date" });
+    const slot = el("select", { "aria-label": "Slot" }, Object.entries(SLOTS).map(([k, v]) => el("option", { value: k }, v)));
+    const go = el("button", { class: "btn primary", onclick: () => run(go, "actions", { type: "reattempt", date: date.value, slot: slot.value, notify_customer: notify.checked }, "Re-attempt booked in the TMS") }, "Book re-attempt");
+    form = el("div", { class: "row" }, date, slot, go, el("span", { class: "note" }, "Today to 3 days ahead, no Sundays."));
+  } else if (state.act === "address") {
+    const a = c.address || {};
+    const line1 = el("input", { placeholder: "House / flat, street", value: a.line1 || "", style: "flex:2;min-width:200px", "aria-label": "Address line" });
+    const lm = el("input", { placeholder: "Landmark", value: a.landmark || "", style: "flex:1;min-width:120px", "aria-label": "Landmark" });
+    const pin = el("input", { placeholder: "Pincode", value: a.pincode || "", maxlength: 6, inputmode: "numeric", style: "width:100px", "aria-label": "Pincode" });
+    const go = el("button", { class: "btn primary", onclick: () => run(go, "actions", { type: "address", line1: line1.value, landmark: lm.value, pincode: pin.value, notify_customer: notify.checked }, "Address updated in the TMS") }, "Update address");
+    form = el("div", { class: "row" }, line1, lm, pin, go, el("span", { class: "note" }, "The pincode is checked with the TMS first."));
+  } else if (state.act === "prepaid") {
+    const go = el("button", { class: "btn primary", onclick: () => run(go, "actions", { type: "prepaid", notify_customer: notify.checked }, "Switched to prepaid; payment link sent") }, "Switch to prepaid");
+    form = el("div", { class: "row" }, go, el("span", { class: "note" }, "The TMS sends the customer a payment link. No discounts are offered."));
+  } else if (state.act === "rto") {
+    const go = el("button", { class: "btn danger", onclick: () => run(go, "actions", { type: "rto", notify_customer: notify.checked }, "Return to origin confirmed") }, "Confirm return to origin");
+    form = el("div", { class: "row" }, go, el("span", { class: "note" }, "The parcel goes back to the seller. This can't be undone."));
+  }
+  const sendBtn = el("button", { class: "btn primary", disabled: !c.takeover, onclick: () => { if (msg.value.trim()) run(sendBtn, "messages", { text: msg.value.trim() }, "Message sent"); } }, "Send");
+  const takeBtn = c.takeover
+    ? el("button", { class: "btn", onclick: () => run(takeBtn, "release", {}, "Handed back to the bot") }, "🤖 Hand back to bot")
+    : el("button", { class: "btn primary", onclick: () => run(takeBtn, "takeover", {}, "You're now handling this conversation") }, "👤 Take over");
+  const closeBtn = el("button", { class: "btn danger", disabled: c.status === "closed", onclick: async () => {
+    const r = await ask("Close conversation", "Why are you closing it? The customer is not messaged.", "Resolved by phone");
+    if (r != null) run(closeBtn, "close", { reason: r || "closed by desk" }, "Conversation closed"); } }, "Close");
+  return el("div", { class: "actions" },
+    el("h3", {}, "🛠 Desk actions", el("span", { class: "sp" }), el("label", { class: "note", style: "display:flex;gap:6px;align-items:center;font-weight:400" }, notify, "Tell the customer")),
+    el("div", { class: "body" },
+      el("div", { class: "row" }, takeBtn, closeBtn, el("span", { class: "note" }, c.takeover ? "The bot is paused while you handle this." : "Take over to pause the bot and write yourself.")),
+      el("div", { class: "row" }, msg, sendBtn),
+      el("div", { class: "act-pick" }, picks.map(([k, label]) => el("button", { class: "btn small" + (state.act === k ? " on" : ""), "aria-pressed": String(state.act === k), onclick: () => pick(k) }, label))),
+      form,
+      el("div", { class: "note" }, "🛡 Desk changes go through the same idempotent ledger as the bot. Messages promising refunds, discounts or free delivery are blocked.")));
 }
 
-// ---------------------------------------------------------------- wiring
-let refreshTimer = null;
-function refreshAll() {
-  clearTimeout(refreshTimer);
-  refreshTimer = setTimeout(async () => {
-    try { await Promise.all([loadList(), loadMetrics()]); if (state.sel && state.tab !== "tms") await loadDetail(); }
-    catch (e) { toast(e.message); }
-  }, 250);
+// ------------------------------------------------------------------ small modal prompt
+function ask(title, text, placeholder) {
+  return new Promise((resolve) => {
+    const d = $("dlgAsk"); $("askTitle").textContent = title; $("askText").textContent = text;
+    const inp = $("askInput"); inp.value = ""; inp.placeholder = placeholder || "";
+    const done = (v) => { d.close(); $("askOk").onclick = null; resolve(v); };
+    $("askOk").onclick = () => done(inp.value.trim());
+    d.onclose = () => resolve(null);
+    inp.onkeydown = (e) => { if (e.key === "Enter") done(inp.value.trim()); };
+    d.showModal(); inp.focus();
+  });
 }
-["fStatus", "fReason", "fOutcome", "fLang", "fBrand", "fOps", "incEval"].forEach((id) => $(id).addEventListener("change", refreshAll));
-$("fQ").addEventListener("input", refreshAll);
-$("btnStats").onclick = showStats;
-$("btnPoll").onclick = async () => { try { const r = await api("/api/ops/poll", { method: "POST" }); toast(`Poll: ${JSON.stringify(r)}`); } catch (e) { toast(e.message); } refreshAll(); };
-$("btnTick").onclick = async () => { try { const r = await api("/api/ops/tick", { method: "POST" }); toast(`Scheduler: ${JSON.stringify(r)}`); } catch (e) { toast(e.message); } refreshAll(); };
-$("btnDemo").onclick = () => $("dlgDemo").showModal();
-$("dlgDemo").addEventListener("close", async () => {
-  if ($("dlgDemo").returnValue !== "ok") return;
-  const f = new FormData($("demoForm"));
-  try {
-    const r = await api("/api/ops/demo/ndr", { method: "POST", body: { reason_code: f.get("reason_code"), language: f.get("language") || null, customer_name: f.get("customer_name") } });
-    toast(`Created ${r.awb}`); window.open(r.chat_url, "_blank", "noopener"); await refreshAll(); select(r.conversation_id);
-  } catch (e) { toast(e.message); }
+
+// ------------------------------------------------------------------ customer phone
+function showPhone(token) {
+  if (state.phoneToken !== token) { $("phone").src = `/chat/${encodeURIComponent(token)}?embed=1`; state.phoneToken = token; }
+  $("phoneOpen").href = `/chat/${encodeURIComponent(token)}`;
+  $("phonePane").hidden = false; $("work").classList.remove("no-phone");
+}
+function hidePhone() { $("phonePane").hidden = true; $("work").classList.add("no-phone"); }
+$("phoneClose").onclick = hidePhone;
+window.addEventListener("message", (e) => {
+  if (e.origin === location.origin && e.data && e.data.type === "ndr-chat") refreshAll(true);
 });
 
-// Live updates: server-sent events where the server keeps connections open; on serverless
-// deployments (no shared event bus between instances) the console polls instead.
+// ------------------------------------------------------------------ demo NDR
+function openDemo() {
+  $("demoReasons").replaceChildren(...Object.entries(REASONS).map(([code, r]) => el("button", { type: "button", class: "choice" + (state.demoReason === code ? " on" : ""),
+    "aria-pressed": String(state.demoReason === code), onclick: () => { state.demoReason = code; openDemo(); } },
+    el("span", { class: "ic", "aria-hidden": "true" }, r.icon), el("span", {}, el("b", {}, r.label), el("span", {}, r.hint)))));
+  $("demoLangs").replaceChildren(...[["en", "English"], ["hi", "हिन्दी"], ["ta", "தமிழ்"]].map(([code, label]) => el("button", { type: "button",
+    class: "btn" + (state.demoLang === code ? " primary" : ""), "aria-pressed": String(state.demoLang === code), onclick: () => { state.demoLang = code; openDemo(); } }, label)));
+  if (!$("dlgDemo").open) $("dlgDemo").showModal();
+}
+$("demoGo").onclick = async () => {
+  const b = $("demoGo"); b.disabled = true; b.replaceChildren(el("span", { class: "spin" }), " Creating in the TMS sandbox…");
+  try {
+    const r = await api("/api/ops/demo/ndr", { method: "POST", body: { reason_code: state.demoReason, language: state.demoLang, customer_name: $("demoName").value.trim() || "Test Customer" } });
+    $("dlgDemo").close();
+    toast(`Created failed delivery ${r.awb}. The bot has messaged the customer.`);
+    state.quick = "all"; renderSeg(state.metrics);
+    await refreshAll(true); await select(r.conversation_id);
+    showPhone(r.chat_url.split("/").pop());
+  } catch (e) { toast(e.message, true); }
+  b.disabled = false; b.textContent = "Create & open chat";
+};
+
+// ------------------------------------------------------------------ insights (charts)
+const tip = $("tip");
+function showTip(ev, title, rows) {
+  tip.replaceChildren(el("b", {}, title), ...rows.map(([k, v]) => el("div", { class: "r" }, el("span", {}, k), el("span", {}, v))));
+  tip.style.display = "block";
+  const r = (ev.currentTarget || ev.target).getBoundingClientRect();
+  const x = ev.clientX || r.left + r.width / 2, y = ev.clientY || r.top;
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.min(window.innerWidth - w - 8, x + 14) + "px";
+  tip.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, y - h / 2)) + "px";
+}
+function hideTip() { tip.style.display = "none"; }
+
+// Horizontal bars, one series. rows: [{name, value, label, tip: [[k, v], ...]}]
+function barChart(title, sub, rows, max, tableHead) {
+  const box = el("section", { class: "viz", "aria-label": title });
+  box.append(el("div", { class: "viz-h" }, el("h4", {}, title), el("span", { class: "sub" }, sub)));
+  if (!rows.length) { box.append(el("div", { class: "empty", style: "padding:14px" }, "No data yet.")); return box; }
+  if (state.insTable) {
+    box.append(el("table", {}, el("thead", {}, el("tr", {}, tableHead.map((h, i) => el("th", { class: i ? "num" : "" }, h)))),
+      el("tbody", {}, rows.map((r) => el("tr", {}, el("td", {}, r.name), r.cells.map((v) => el("td", { class: "num" }, v)))))));
+    return box;
+  }
+  const top = max || Math.max(...rows.map((r) => r.value), 1);
+  box.append(el("div", { class: "bars" }, rows.map((r) => {
+    const row = el("div", { class: "bar-row", tabindex: "0", "aria-label": `${r.name}: ${r.label}. ${r.tip.map(([k, v]) => `${k} ${v}`).join(", ")}` },
+      el("span", { class: "name", title: r.name }, r.name),
+      el("div", { class: "bar-track" }, el("div", { class: "bar", style: `width:${Math.max(0, Math.min(100, (r.value / top) * 100))}%` })),
+      el("span", { class: "val" }, r.label));
+    row.addEventListener("mousemove", (e) => showTip(e, r.name, r.tip));
+    row.addEventListener("focus", (e) => showTip(e, r.name, r.tip));
+    row.addEventListener("mouseleave", hideTip); row.addEventListener("blur", hideTip);
+    return row;
+  })));
+  return box;
+}
+function breakdownRows(obj, labeller) {
+  return Object.entries(obj || {}).sort((a, b) => b[1].contacted - a[1].contacted).map(([k, b]) => ({
+    name: labeller(k), value: b.rescued_pct || 0, label: b.rescued_pct != null ? `${b.rescued_pct}%` : "–",
+    tip: [["Contacted", fmtNum(b.contacted)], ["Resolved", fmtNum(b.resolved)], ["Rescued", fmtNum(b.rescued)], ["Rescued %", b.rescued_pct != null ? `${b.rescued_pct}%` : "–"]],
+    cells: [fmtNum(b.contacted), fmtNum(b.resolved), fmtNum(b.rescued), b.rescued_pct != null ? `${b.rescued_pct}%` : "–"],
+  }));
+}
+function renderInsights() {
+  const m = state.metrics; if (!m) return;
+  const c = m.cost || {};
+  const base = m.contacted || 0;
+  const funnel = [["Contacted", m.contacted], ["Replied", m.replied], ["Resolved", m.resolved], ["Rescued (delivery saved)", m.rescued]].map(([name, v]) => ({
+    name, value: v || 0, label: fmtNum(v), tip: [["Count", fmtNum(v)], ["Of contacted", base ? `${Math.round(100 * (v || 0) / base)}%` : "–"]],
+    cells: [fmtNum(v), base ? `${Math.round(100 * (v || 0) / base)}%` : "–"] }));
+  const outcomes = Object.entries(m.outcomes || {}).map(([k, v]) => ({ name: OUTCOMES[k] || k, value: v, label: fmtNum(v),
+    tip: [["Conversations", fmtNum(v)], ["Of resolved", m.resolved ? `${Math.round(100 * v / m.resolved)}%` : "–"]], cells: [fmtNum(v)] }));
+  const tmsRows = Object.values(m.tms || {});
+  const tms = tmsRows.reduce((a, s) => { for (const k of ["requests", "ok", "retries", "http_429", "http_5xx", "replays"]) a[k] = (a[k] || 0) + (s[k] || 0); return a; }, {});
+  const mini = (items) => el("div", { class: "mini" }, items.map(([k, v, s]) => el("div", { class: "tile" }, el("div", { class: "k" }, k), el("div", { class: "v" }, v), el("div", { class: "s" }, s || ""))));
+  $("insBody").replaceChildren(
+    el("div", { class: "viz-grid" },
+      barChart("Conversation funnel", "of customers contacted", funnel, base || 1, ["Step", "Count", "% of contacted"]),
+      barChart("Outcomes", "resolved conversations", outcomes, null, ["Outcome", "Conversations"]),
+      barChart("Rescued % by failure reason", "share of contacted", breakdownRows(m.by_reason, reasonLabel), 100, ["Reason", "Contacted", "Resolved", "Rescued", "Rescued %"]),
+      barChart("Rescued % by language", "share of contacted", breakdownRows(m.by_language, langLabel), 100, ["Language", "Contacted", "Resolved", "Rescued", "Rescued %"]),
+      barChart("Rescued % by brand", "share of contacted", breakdownRows(m.by_brand, (b) => b), 100, ["Brand", "Contacted", "Resolved", "Rescued", "Rescued %"]),
+      el("section", { class: "viz" }, el("div", { class: "viz-h" }, el("h4", {}, "Speed")),
+        mini([["Failed → first message", fmtMin(m.median_minutes_failed_attempt_to_first_contact), "median"],
+              ["First message → resolved", fmtMin(m.median_minutes_to_resolve_from_contact), `p90 ${fmtMin(m.p90_minutes_to_resolve_from_contact)}`],
+              ["Failed → resolved", fmtMin(m.median_minutes_to_resolve_from_failed_attempt), "median"],
+              ["Reply rate", m.reply_rate_pct != null ? `${m.reply_rate_pct}%` : "–", `${fmtNum(m.replied)} of ${fmtNum(m.contacted)}`]]))),
+    el("div", { class: "viz-grid", style: "margin-top:16px" },
+      el("section", { class: "viz" }, el("div", { class: "viz-h" }, el("h4", {}, "Cost"), el("span", { class: "sub" }, `₹${c.assumptions ? c.assumptions.msg_cost_inr : ""} per message · AI ${c.assumptions && c.assumptions.llm_enabled ? "on" : "off (rules only)"}`)),
+        mini([["Per rescued shipment", c.inr_per_rescued != null ? `₹${c.inr_per_rescued}` : "–"], ["Total", `₹${c.total_inr ?? 0}`],
+              ["Messages sent", fmtNum(c.messages_sent)], ["AI calls", fmtNum(c.llm_calls), `₹${c.llm_inr ?? 0}`]])),
+      el("section", { class: "viz" }, el("div", { class: "viz-h" }, el("h4", {}, "TMS connection"), el("span", { class: "sub" }, "since this server instance started")),
+        mini([["Requests", fmtNum(tms.requests || 0), `${fmtNum(tms.ok || 0)} ok`], ["Retried", fmtNum(tms.retries || 0), "backoff + jitter"],
+              ["Rate limited / 5xx", `${fmtNum(tms.http_429 || 0)} / ${fmtNum(tms.http_5xx || 0)}`, "all recovered or parked"],
+              ["Idempotent replays", fmtNum(tms.replays || 0), "no double writes"]]))));
+}
+$("btnInsights").onclick = () => { renderInsights(); $("dlgInsights").showModal(); };
+$("insTable").onclick = () => { state.insTable = !state.insTable; $("insTable").setAttribute("aria-pressed", String(state.insTable)); $("insTable").textContent = state.insTable ? "Show as charts" : "Show as tables"; renderInsights(); };
+
+// ------------------------------------------------------------------ wiring
+document.querySelectorAll("dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
+$("btnDemo").onclick = openDemo;
+$("btnFilters").onclick = () => { const f = $("filters"); f.hidden = !f.hidden; $("btnFilters").setAttribute("aria-expanded", String(!f.hidden)); };
+["fReason", "fOutcome", "fLang", "fBrand", "incEval"].forEach((id) => $(id).addEventListener("change", () => refreshAll(true)));
+let qTimer; $("fQ").addEventListener("input", () => { clearTimeout(qTimer); qTimer = setTimeout(() => refreshAll(true), 250); });
+$("btnPoll").onclick = async () => { $("menu").open = false; try { const r = await api("/api/ops/poll", { method: "POST" }); toast(`Checked ${r.pages ?? 0} page(s) of the NDR feed: ${r.started ?? 0} new conversation(s).`); } catch (e) { toast(e.message, true); } refreshAll(true); };
+$("btnTick").onclick = async () => { $("menu").open = false; try { const r = await api("/api/ops/tick", { method: "POST" }); toast(r.skipped ? "Another instance is running it right now." : `Reminders ${r.reminders} · hand-offs ${r.handoffs} · retries ${r.retries} · openers ${r.openers}`); } catch (e) { toast(e.message, true); } refreshAll(true); };
+document.addEventListener("click", (e) => { if (!$("menu").contains(e.target)) $("menu").open = false; });
+
+let busy = false;
+async function refreshAll(force) {
+  if (busy && !force) return;
+  busy = true;
+  try {
+    const [m] = await Promise.all([api(`/api/ops/metrics?include_eval=${$("incEval").checked}`), loadList()]);
+    state.metrics = m; renderKpis(m); renderSeg(m);
+    if ($("dlgInsights").open) renderInsights();
+    await loadDetail(false);
+  } catch (e) { toast(e.message, true); }
+  busy = false;
+}
+
 async function connect() {
   let live = false;
-  try { live = (await api("/healthz")).live_stream; } catch (e) { /* fall back to polling */ }
+  try { live = (await api("/healthz")).live_stream; } catch (e) { /* poll */ }
+  const lbl = $("live").querySelector("span");
+  $("live").classList.add("on");
   if (live) {
     const es = new EventSource("/api/ops/stream");
-    es.onopen = () => $("live").classList.add("on");
-    es.onerror = () => $("live").classList.remove("on");
-    es.onmessage = () => refreshAll();
-    setInterval(refreshAll, 30000);
+    lbl.textContent = "live";
+    es.onopen = () => { $("live").classList.add("on"); lbl.textContent = "live"; };
+    es.onerror = () => { $("live").classList.remove("on"); lbl.textContent = "reconnecting…"; };
+    let t; es.onmessage = () => { clearTimeout(t); t = setTimeout(() => refreshAll(), 200); };
+    setInterval(() => refreshAll(), 30000);
   } else {
-    $("live").textContent = "auto-refresh 5s";
-    $("live").classList.add("on");
+    lbl.textContent = "auto-refresh every 5 s";
     setInterval(() => { if (!document.hidden) refreshAll(); }, 5000);
   }
 }
-loadBrands(); refreshAll(); connect();
+// Deep links: /ops#c=<conversation id> opens that conversation; /ops#demo (from the landing page) opens the demo dialog
+const linked = location.hash.startsWith("#c=") ? decodeURIComponent(location.hash.slice(3)) : null;
+renderSeg(null); loadFilters(); refreshAll(true).then(() => linked ? select(linked) : loadDetail()); connect();
+if (location.hash === "#demo") { history.replaceState(null, "", location.pathname); openDemo(); }
 </script>
 </body>
 </html>

@@ -268,6 +268,35 @@ def test_demo_ndr_endpoint(hk):
     assert hk.client.get(body["chat_url"]).status_code == 200
 
 
+def test_stop_in_one_demo_does_not_silence_the_next_demo(hk):
+    """The sandbox gives every NDR the same phone, so demos skip cross-shipment suppression; polled NDRs do not."""
+    first = hk.client.post("/api/ops/demo/ndr", json={"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en"}).json()
+    token = first["chat_url"].rsplit("/", 1)[-1]
+    assert hk.client.post(f"/api/chat/{token}/messages", json={"text": "STOP"}).status_code == 200
+    assert hk.client.get(f"/api/chat/{token}").json()["status"] == "opted_out"
+    second = hk.client.post("/api/ops/demo/ndr", json={"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en"}).json()
+    assert second["messages"], "a fresh demo must still open"
+    assert hk.client.get(second["chat_url"].replace("/chat/", "/api/chat/")).json()["status"] == "active"
+    # a real (polled) NDR for the same customer and brand is still suppressed
+    n = hk.ndr("ADDRESS_ISSUE", "en")
+    assert hk.client.post("/api/ops/poll?max_new=10").json()["started"] >= 1
+    conv = {c["awb"]: c for c in hk.svc.list_conversations()["items"]}[n["awb"]]
+    assert conv["status"] == "suppressed" and not hk.svc.messages(conv["id"])
+
+
 def test_demo_and_poll_need_tms_key(h):
     assert h.client.post("/api/ops/demo/ndr", json={}).status_code == 422
     assert h.client.post("/api/ops/poll").status_code == 422
+
+
+def test_public_summary_has_aggregates_only(h):
+    n = h.ndr("CUSTOMER_NOT_REACHABLE", "en")
+    cid = h.start(n["awb"])["conversation_id"]
+    h.say(cid, "Tomorrow evening")
+    h.say(cid, "yes")
+    r = h.client.get("/api/public/summary")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["rescued"] == 1 and body["outcomes"]["reattempt"] == 1 and body["languages"] == {"en": 1}
+    text = r.text
+    assert n["awb"] not in text and cid not in text and "phone" not in text and "customer" not in text

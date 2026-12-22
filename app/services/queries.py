@@ -4,6 +4,7 @@ from __future__ import annotations
 import statistics
 
 from app.safety.pii import mask_name, mask_phone
+from app.storage.query import contains, gt, ne
 from app.tms.client import STATS
 
 RESCUE_OUTCOMES = ("reattempt", "address", "prepaid")
@@ -13,13 +14,12 @@ class ConsoleQueries:
     """Mixed into ``Service``; only reads ``self.db``, ``self.s`` and ``self.nlu``."""
 
     def messages(self, conv_id: str, after_id: int = 0) -> list[dict]:
-        return self.db.query("SELECT id, direction, sender, text, template, lang, at FROM messages "
-                             "WHERE conversation_id=? AND id>? ORDER BY id", (conv_id, after_id))
+        return self.db.find("messages", {"conversation_id": conv_id, "id": gt(after_id)}, order="id",
+                            fields=["id", "direction", "sender", "text", "template", "lang", "at"])
 
     def timeline(self, awb: str, tenant: str | None = None) -> list[dict]:
-        if tenant:
-            return self.db.query("SELECT * FROM events WHERE awb=? AND tenant=? ORDER BY id", (awb, tenant))
-        return self.db.query("SELECT * FROM events WHERE awb=? ORDER BY id", (awb,))
+        where = {"awb": awb, "tenant": tenant} if tenant else {"awb": awb}
+        return self.db.find("events", where, order="id")
 
     def public_conv(self, c: dict, *, full: bool = False) -> dict:
         out = {k: c.get(k) for k in (
@@ -42,29 +42,27 @@ class ConsoleQueries:
     def list_conversations(self, *, status: str | None = None, reason: str | None = None, brand: str | None = None,
                            language: str | None = None, outcome: str | None = None, needs_ops: bool | None = None,
                            q: str | None = None, include_eval: bool = True, limit: int = 200, offset: int = 0) -> dict:
-        where, params = ["status != 'superseded'"], []
+        where: dict = {"status": ne("superseded")}
         for col, val in (("status", status), ("reason_code", reason), ("brand", brand), ("language", language),
                          ("outcome_type", outcome)):
             if val:
-                where.append(f"{col} = ?")
-                params.append(val)
+                where[col] = val
         if needs_ops is not None:
-            where.append("needs_ops = ?")
-            params.append(int(needs_ops))
+            where["needs_ops"] = int(needs_ops)
         if not include_eval:
-            where.append("is_eval = 0")
+            where["is_eval"] = 0
         if q:
-            where.append("(UPPER(awb) LIKE ? OR id LIKE ? OR UPPER(ndr_id) LIKE ?)")
-            params += [f"%{q.upper()}%", f"%{q}%", f"%{q.upper()}%"]
-        w = " AND ".join(where)
-        total = self.db.one(f"SELECT COUNT(*) AS n FROM conversations WHERE {w}", params)["n"]
-        rows = self.db.query(f"SELECT * FROM conversations WHERE {w} ORDER BY updated_at DESC LIMIT ? OFFSET ?",
-                             (*params, limit, offset))
+            q = q.strip()
+            where["$or"] = [{"awb": contains(q)}, {"id": contains(q)}, {"ndr_id": contains(q)}]
+        total = self.db.count("conversations", where)
+        rows = self.db.find("conversations", where, order="-updated_at", limit=limit, offset=offset)
         return {"total": total, "items": [self.public_conv(r) for r in rows]}
 
     def metrics(self, include_eval: bool = True) -> dict:
-        cond = "status != 'superseded'" + ("" if include_eval else " AND is_eval = 0")
-        rows = self.db.query(f"SELECT * FROM conversations WHERE {cond}")
+        where: dict = {"status": ne("superseded")}
+        if not include_eval:
+            where["is_eval"] = 0
+        rows = self.db.find("conversations", where)
         contacted = [r for r in rows if r.get("first_contact_at")]
         replied = [r for r in contacted if r.get("first_reply_at")]
         resolved = [r for r in contacted if r["status"] == "resolved"]
@@ -103,12 +101,17 @@ class ConsoleQueries:
                 b["rescued_pct"] = pct(b["rescued"], b["contacted"])
             return out
 
-        ids = [r["id"] for r in rows]
-        llm = self.db.one(f"SELECT COUNT(*) AS calls, COALESCE(SUM(cost_usd),0) AS usd, COALESCE(SUM(input_tokens),0) AS tin, "
-                          f"COALESCE(SUM(output_tokens),0) AS tout FROM llm_calls WHERE conversation_id IN "
-                          f"(SELECT id FROM conversations WHERE {cond})")
-        msgs_out = self.db.one(f"SELECT COUNT(*) AS n FROM messages WHERE direction='out' AND conversation_id IN "
-                               f"(SELECT id FROM conversations WHERE {cond})")["n"]
+        ids = {r["id"] for r in rows}
+        # per-conversation totals from the database, then keep the conversations in scope
+        llm = {"calls": 0, "usd": 0.0, "tin": 0, "tout": 0}
+        for g in self.db.group("llm_calls", "conversation_id", sums=("cost_usd", "input_tokens", "output_tokens")):
+            if g["conversation_id"] in ids:
+                llm["calls"] += g["n"]
+                llm["usd"] += g["cost_usd"] or 0
+                llm["tin"] += g["input_tokens"] or 0
+                llm["tout"] += g["output_tokens"] or 0
+        msgs_out = sum(g["n"] for g in self.db.group("messages", "conversation_id", where={"direction": "out"})
+                       if g["conversation_id"] in ids)
         llm_inr = llm["usd"] * self.s.usd_inr
         msg_inr = msgs_out * self.s.msg_cost_inr
         total_inr = llm_inr + msg_inr

@@ -3,74 +3,305 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NDR Rescue · Dellivery</title>
+<title>NDR Rescue · save failed deliveries on WhatsApp</title>
+<meta name="description" content="An AI agent that chats with customers after a failed cash-on-delivery attempt, agrees a fix in their language and writes it back to the courier's TMS exactly once.">
 <style>
-  :root { --ink: #1d2430; --muted: #5b6575; --line: #e3e6eb; --accent: #1f6feb; --bg: #f6f7f9; --ok: #1a7f37; --warn: #9a6700; }
+  :root {
+    --bg: #f6f7f9; --surface: #ffffff; --surface-2: #eef1f5; --ink: #1b2230; --muted: #5b6575; --line: #e2e6ec;
+    --accent: #1f6feb; --accent-ink: #ffffff; --accent-soft: #e8f0fe; --ok: #1a7f37; --ok-soft: #e6f4ea; --warn: #9a6700; --warn-soft: #fff4d6;
+    --wa: #075e54; --wa-bg: #efeae2; --wa-me: #d9fdd3; --shadow: 0 1px 2px rgba(16,24,40,.05), 0 8px 24px rgba(16,24,40,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f141b; --surface: #171d26; --surface-2: #1f2732; --ink: #e6e9ee; --muted: #9aa4b2; --line: #2a3340;
+            --accent: #4c8dff; --accent-soft: #1a2a44; --ok: #4cc46f; --ok-soft: #14301d; --warn: #e3b341; --warn-soft: #33290f;
+            --shadow: 0 1px 2px rgba(0,0,0,.4); }
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
-  main { max-width: 860px; margin: 0 auto; padding: 48px 20px 64px; }
-  h1 { font-size: 30px; margin: 0 0 6px; }
-  .lead { color: var(--muted); margin: 0 0 28px; font-size: 18px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 20px 0 28px; }
-  .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
-  .card h2 { font-size: 16px; margin: 0 0 6px; }
-  .card p { margin: 0; color: var(--muted); font-size: 14.5px; }
-  a.btn { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; padding: 10px 16px; border-radius: 8px; font-weight: 600; margin: 4px 8px 4px 0; }
-  a.btn.secondary { background: #fff; color: var(--accent); border: 1px solid var(--accent); }
-  code { font: 13.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: #eef1f5; padding: 1px 5px; border-radius: 4px; }
-  pre { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px; overflow: auto; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
-  h3 { margin: 30px 0 8px; font-size: 17px; }
-  .status { font-size: 14px; color: var(--muted); }
-  .status b.ok { color: var(--ok); } .status b.warn { color: var(--warn); }
-  ol { padding-left: 20px; } li { margin: 4px 0; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", "Noto Sans Tamil", sans-serif; color: var(--ink); background: var(--bg); }
+  a { color: var(--accent); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 22px; }
+  nav { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  nav .wrap { display: flex; align-items: center; gap: 18px; height: 58px; }
+  .logo { display: flex; align-items: center; gap: 9px; font-weight: 700; color: var(--ink); text-decoration: none; }
+  .logo i { width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(135deg, #1f6feb, #25d366); display: grid; place-items: center; color: #fff; font-style: normal; font-size: 16px; }
+  nav .links { margin-left: auto; display: flex; gap: 18px; align-items: center; font-size: 14.5px; }
+  nav .links a { color: var(--muted); text-decoration: none; } nav .links a:hover { color: var(--ink); }
+  nav .links a.btn { color: var(--accent-ink); }
+  .btn { display: inline-flex; align-items: center; gap: 8px; border-radius: 10px; padding: 11px 18px; font-weight: 600; text-decoration: none; border: 1px solid transparent; font-size: 15.5px; cursor: pointer; }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.ghost { background: var(--surface); color: var(--ink); border-color: var(--line); }
+  .btn.ghost:hover { border-color: var(--muted); }
+  .btn.small { padding: 7px 12px; font-size: 14px; }
+  .btn:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  header.hero { padding: 56px 0 30px; }
+  .hero .wrap { display: grid; grid-template-columns: 1.15fr .85fr; gap: 48px; align-items: center; }
+  .eyebrow { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 600; color: var(--accent); background: var(--accent-soft); padding: 4px 10px; border-radius: 99px; }
+  h1 { font-size: clamp(32px, 4.4vw, 48px); line-height: 1.1; margin: 16px 0 14px; letter-spacing: -.02em; }
+  .lead { font-size: 18.5px; color: var(--muted); margin: 0 0 24px; max-width: 34em; }
+  .cta { display: flex; flex-wrap: wrap; gap: 10px; }
+  .login { margin-top: 16px; font-size: 14px; color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface-2); padding: 2px 6px; border-radius: 5px; color: var(--ink); }
+  .langs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 22px; }
+  .langs span { font-size: 13px; border: 1px solid var(--line); background: var(--surface); padding: 3px 10px; border-radius: 99px; color: var(--muted); }
+
+  .phone { justify-self: center; margin: 0; width: 320px; border-radius: 34px; padding: 10px; background: #111; box-shadow: 0 30px 60px rgba(16,24,40,.18); }
+  .phone .scr { border-radius: 26px; overflow: hidden; background: var(--wa-bg); height: 540px; display: flex; flex-direction: column; color: #111b21; }
+  .phone .bar { background: var(--wa); color: #fff; padding: 12px 14px; display: flex; gap: 10px; align-items: center; }
+  .phone .av { width: 32px; height: 32px; border-radius: 50%; background: #25d366; display: grid; place-items: center; font-weight: 700; }
+  .phone .bar small { display: block; font-size: 11.5px; opacity: .8; }
+  .phone .log { flex: 1; padding: 12px 10px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; overflow: hidden; }
+  .b { max-width: 86%; padding: 6px 9px; border-radius: 8px; background: #fff; box-shadow: 0 1px .5px rgba(11,20,26,.13); opacity: 0; transform: translateY(6px); animation: in .35s forwards; }
+  .b.me { align-self: flex-end; background: var(--wa-me); }
+  .b.sys { align-self: center; background: #fff5c4; font-size: 12px; color: #54656f; }
+  @keyframes in { to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .b { animation: none; opacity: 1; transform: none; } }
+  .phone figcaption { color: #9aa4b2; font-size: 12px; text-align: center; padding: 8px 0 2px; }
+
+  section { padding: 44px 0; }
+  h2 { font-size: 28px; margin: 0 0 8px; letter-spacing: -.01em; }
+  .sub { color: var(--muted); margin: 0 0 24px; max-width: 46em; }
+  .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; box-shadow: var(--shadow); }
+  .tile .v { font-size: 30px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .tile .k { font-size: 13.5px; color: var(--muted); }
+  .tile .h { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  .note { font-size: 13.5px; color: var(--muted); margin-top: 10px; }
+
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; counter-reset: s; }
+  .step { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; position: relative; }
+  .step::before { counter-increment: s; content: counter(s); position: absolute; top: 16px; right: 16px; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 13px; display: grid; place-items: center; }
+  .ic { font-size: 22px; }
+  .step h3, .card h3 { margin: 8px 0 6px; font-size: 16.5px; }
+  .step p, .card p { margin: 0; color: var(--muted); font-size: 14.5px; }
+
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  .card.safe { border-left: 4px solid var(--ok); }
+
+  .proof { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+
+  .tour { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: start; }
+  ol.walk { margin: 0; padding: 0; list-style: none; counter-reset: w; }
+  ol.walk li { position: relative; padding: 2px 0 16px 44px; counter-increment: w; }
+  ol.walk li::before { content: counter(w); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 14px; }
+  ol.walk b { display: block; }
+  ol.walk .d { color: var(--muted); font-size: 14.5px; }
+  pre { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; overflow: auto; font: 12.8px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre .c { color: var(--muted); }
+
+  footer { border-top: 1px solid var(--line); padding: 22px 0 40px; color: var(--muted); font-size: 14px; }
+  footer .wrap { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  .health { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; border: 1px solid var(--line); background: var(--surface); padding: 3px 10px; border-radius: 99px; color: var(--ink); }
+  .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .pill.ok::before { background: var(--ok); } .pill.warn::before { background: var(--warn); }
+  .warnbox { margin-top: 10px; background: var(--warn-soft); color: var(--ink); border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; width: 100%; }
+
+  @media (max-width: 980px) {
+    .hero .wrap, .tour { grid-template-columns: 1fr; }
+    .tiles { grid-template-columns: repeat(2, 1fr); } .steps, .proof { grid-template-columns: repeat(2, 1fr); } .cards { grid-template-columns: 1fr 1fr; }
+    nav .links a.hide-sm { display: none; }
+  }
+  @media (max-width: 560px) { .tiles, .steps, .proof, .cards { grid-template-columns: 1fr; } .phone { width: 290px; } }
 </style>
 </head>
 <body>
-<main>
-  <h1>NDR Rescue</h1>
-  <p class="lead">When a cash-on-delivery parcel can't be delivered, this agent chats with the customer in their language (English, Hinglish, Hindi or Tamil), agrees a fix, confirms it, and writes it back to the courier's system exactly once.</p>
-
-  <a class="btn" href="/ops">Open the NDR desk console</a>
-  <a class="btn secondary" href="/docs">API reference</a>
-  <p class="status" id="status">Checking service…</p>
-
-  <div class="grid">
-    <div class="card"><h2>Re-schedule</h2><p>Today to 3 days ahead, no Sundays, morning / afternoon / evening. Read back and confirmed before booking.</p></div>
-    <div class="card"><h2>Fix the address</h2><p>House number, landmark and pincode. The pincode is checked with the TMS before anything is written.</p></div>
-    <div class="card"><h2>Pay online</h2><p>Switch cash on delivery to prepaid; the TMS sends the payment link. No discounts, ever.</p></div>
-    <div class="card"><h2>Safe by default</h2><p>STOP opts the customer out for good. No refunds or freebies promised. Phone numbers and addresses never reach the AI model.</p></div>
+<nav>
+  <div class="wrap">
+    <a class="logo" href="/"><i aria-hidden="true">↻</i>NDR Rescue</a>
+    <div class="links">
+      <a class="hide-sm" href="#how">How it works</a>
+      <a class="hide-sm" href="#safety">Safety</a>
+      <a class="hide-sm" href="#tour">2-minute tour</a>
+      <a class="hide-sm" href="/docs">API</a>
+      <a class="btn primary small" href="/ops">Open console</a>
+    </div>
   </div>
+</nav>
 
-  <h3>Try it as a customer</h3>
-  <ol>
-    <li>Open the <a href="/ops">console</a> and sign in with the test login from the project README.</li>
-    <li>Click <b>New demo NDR</b>, choose a failure reason and language. A failed shipment is created in the TMS sandbox and the customer chat opens in a new tab.</li>
-    <li>Reply as the customer, e.g. <i>"kal shaam ko bhej do"</i>, <i>"नया पता: 12 MG Road, मंदिर के पास, 560001"</i>, <i>"can I pay online?"</i> or <i>"STOP"</i>. Watch the conversation, timeline and TMS writes update in the console.</li>
-  </ol>
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <span class="eyebrow">Built for Dellivery · runs on the live TMS sandbox</span>
+      <h1>Turn failed COD deliveries into second-attempt successes.</h1>
+      <p class="lead">When a cash-on-delivery parcel can't be delivered, the agent messages the customer in their own language, agrees a fix (a new slot, a corrected address or an online payment), reads it back for a "yes", and writes it to the courier's TMS exactly once.</p>
+      <div class="cta">
+        <a class="btn primary" href="/ops#demo">▶ Try a live demo</a>
+        <a class="btn ghost" href="/ops">Open the NDR desk</a>
+        <a class="btn ghost" href="#tour">How to test it</a>
+      </div>
+      <div class="login" id="login" hidden>🔑 Console login: <code>desk</code> / <code>ndr-desk-demo</code></div>
+      <div class="langs" aria-label="Languages"><span>English</span><span>Hinglish</span><span>हिन्दी</span><span>தமிழ்</span></div>
+    </div>
+    <figure class="phone" aria-label="Example conversation in Hinglish">
+      <div class="scr">
+        <div class="bar"><div class="av">S</div><div><b>ShopKart</b><small>Order DLV…4821 · delivery update</small></div></div>
+        <div class="log" id="demoLog"></div>
+      </div>
+      <figcaption>Example conversation (illustrative)</figcaption>
+    </figure>
+  </div>
+</header>
 
-  <h3>Test hooks</h3>
-  <pre>POST /api/eval/conversations              {"awb": "...", "tms_api_key": "..."}
-     → {"conversation_id": "...", "messages": [{"text": "..."}]}
-POST /api/eval/conversations/{id}/messages {"text": "..."}
-     → {"messages": [{"text": "..."}]}</pre>
-</main>
+<section id="live">
+  <div class="wrap">
+    <h2>Live on this deployment</h2>
+    <p class="sub">Counted from every conversation this server has handled, demo and test runs included. Aggregates only: no names, phone numbers or addresses leave the server.</p>
+    <div class="tiles">
+      <div class="tile"><div class="k">Shipments handled</div><div class="v" id="sConv">–</div><div class="h" id="sConvH">&nbsp;</div></div>
+      <div class="tile"><div class="k">Rescued</div><div class="v" id="sRes">–</div><div class="h">re-attempt, new address or prepaid</div></div>
+      <div class="tile"><div class="k">Customers who replied</div><div class="v" id="sReply">–</div><div class="h">of those contacted</div></div>
+      <div class="tile"><div class="k">Median time to fix</div><div class="v" id="sTime">–</div><div class="h">from the first message</div></div>
+      <div class="tile"><div class="k">Cost per rescue</div><div class="v" id="sCost">–</div><div class="h">messages + AI calls</div></div>
+    </div>
+    <p class="note" id="liveNote"></p>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <h2>How it works</h2>
+    <p class="sub">The agent is rules-first: it understands most replies without any AI call. A Claude model is asked only when a reply is genuinely unclear, and it never sees a phone number or an address.</p>
+    <div class="steps">
+      <div class="step"><div class="ic">📦</div><h3>Pick up the failure</h3><p>Polls the TMS NDR feed (paged, rate-limited, retried). One conversation per shipment, never two.</p></div>
+      <div class="step"><div class="ic">💬</div><h3>Talk like a person</h3><p>Opens in the customer's language, says why the delivery failed, and offers the fixes that fit that reason.</p></div>
+      <div class="step"><div class="ic">✅</div><h3>Confirm before acting</h3><p>Reads the plan back (day, slot, cash amount) and waits for a clear yes. A "no" goes back a step, never forward.</p></div>
+      <div class="step"><div class="ic">🔁</div><h3>Write it back once</h3><p>Sends the change with an idempotency key, retries safely through 500s and lost responses, and logs it on the timeline.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>What it can fix</h2>
+    <p class="sub">Each outcome is one TMS write, checked against the sandbox's own rules before it is sent.</p>
+    <div class="cards">
+      <div class="card"><div class="ic">📅</div><h3>Re-schedule</h3><p>Today to 3 days ahead, no Sundays, morning / afternoon / evening. Slots that have already passed today are refused politely.</p></div>
+      <div class="card"><div class="ic">🏠</div><h3>Fix the address</h3><p>House number, landmark and pincode, one question at a time. The pincode is checked for serviceability first.</p></div>
+      <div class="card"><div class="ic">💳</div><h3>Pay online instead</h3><p>Switches COD to prepaid and the TMS sends the payment link. Same price, no discounts.</p></div>
+      <div class="card"><div class="ic">↩️</div><h3>Return to seller</h3><p>"I never ordered this" or "cancel it" is confirmed, then marked RTO so the courier stops trying.</p></div>
+      <div class="card"><div class="ic">🧑‍💼</div><h3>Hand over to a person</h3><p>Angry, confused or silent customers go to the NDR desk queue with a reason, and the desk can take over the chat.</p></div>
+      <div class="card"><div class="ic">📊</div><h3>See what works</h3><p>Rescue rate by reason, language and brand, plus the ₹ cost of every rescued shipment.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="safety">
+  <div class="wrap">
+    <h2>Safe by default</h2>
+    <p class="sub">The client's hard rules are enforced in code, and each one has tests.</p>
+    <div class="cards">
+      <div class="card safe"><div class="ic">🛑</div><h3>STOP means stop</h3><p>STOP, unsubscribe or "band karo" opts the customer out for good, across brands and future shipments.</p></div>
+      <div class="card safe"><div class="ic">🤐</div><h3>No promises</h3><p>Every outgoing message, from the bot or from a desk agent, is checked. Refunds, discounts, free delivery and cashback are blocked before sending.</p></div>
+      <div class="card safe"><div class="ic">🔒</div><h3>No PII to AI</h3><p>Phone numbers, addresses, pincodes and emails are masked before any model call. The console masks phones too.</p></div>
+      <div class="card safe"><div class="ic">1️⃣</div><h3>Never double-book</h3><p>A database lease plus TMS idempotency keys: a retried or repeated "yes" can't book a second re-attempt.</p></div>
+      <div class="card safe"><div class="ic">🐢</div><h3>Gentle on the sandbox</h3><p>Client-side rate limit, exponential backoff with jitter, Retry-After respected, failed writes parked and retried later.</p></div>
+      <div class="card safe"><div class="ic">🌙</div><h3>Quiet hours</h3><p>No first messages late at night; they wait for the morning. At most one reminder before a hand-off.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Tested, not just demoed</h2>
+    <p class="sub">From the repository's own test runs. The reports are in <code>eval/results/</code>.</p>
+    <div class="proof">
+      <div class="tile"><div class="k">Automated tests</div><div class="v">192</div><div class="h">pass on SQLite and on MongoDB</div></div>
+      <div class="tile"><div class="k">Sample conversations</div><div class="v">300 / 300</div><div class="h">right TMS outcome, also with injected faults</div></div>
+      <div class="tile"><div class="k">Extra hard cases</div><div class="v">45 / 45</div><div class="h">4 languages, typos, changes of mind</div></div>
+      <div class="tile"><div class="k">Live sandbox run</div><div class="v">10 / 10</div><div class="h">against the real TMS, retries included</div></div>
+    </div>
+  </div>
+</section>
+
+<section id="tour">
+  <div class="wrap">
+    <h2>2-minute tour</h2>
+    <p class="sub">Everything below works in an incognito window.</p>
+    <div class="tour">
+      <ol class="walk">
+        <li><b>Open the console</b><span class="d">Click <a href="/ops#demo">Try a live demo</a>. <span id="tourLogin">Sign in with <code>desk</code> / <code>ndr-desk-demo</code>.</span></span></li>
+        <li><b>Create a failed delivery</b><span class="d">Pick a reason (not at home, address problem, cash not ready, refused) and a language. A real failed shipment is created in the TMS sandbox.</span></li>
+        <li><b>Reply as the customer</b><span class="d">The customer's phone opens beside the conversation. Tap a suggested reply or type your own: <i>"kal shaam ko bhej do"</i>, <i>"पता बदलना है"</i>, <i>"can I get a discount?"</i>, <i>"STOP"</i>.</span></li>
+        <li><b>Watch the write-back</b><span class="d">The <b>Timeline</b>, <b>TMS writes</b> and <b>Live TMS record</b> tabs show exactly what reached the courier's system, and when.</span></li>
+        <li><b>Act as the desk</b><span class="d">Take over the chat, send a message (try promising a refund: it is blocked), hand it back, or close it. Then open <b>📊 Insights</b>.</span></li>
+      </ol>
+      <div>
+        <pre><span class="c"># Test hooks (on when EVAL_HOOKS_ENABLED=true)</span>
+POST /api/eval/conversations
+     {"awb": "DLV…", "tms_api_key": "tms_…"}
+  →  {"conversation_id": "…", "messages": [{"text": "…"}]}
+
+POST /api/eval/conversations/{id}/messages
+     {"text": "kal shaam ko bhej do"}
+  →  {"messages": [{"text": "…"}]}   <span class="c"># after any TMS write</span></pre>
+        <p class="note">Full reference: <a href="/docs">/docs</a> · health: <a href="/healthz">/healthz</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div>NDR Rescue · FastAPI on Vercel · MongoDB Atlas · Claude only as a fallback</div>
+    <div class="health" id="health"><span class="pill">checking service…</span></div>
+  </div>
+</footer>
+
 <script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+function pill(text, kind) { const s = document.createElement("span"); s.className = `pill ${kind || ""}`; s.textContent = text; return s; }
+
+// Illustrative chat in the hero (made-up order, uses the bot's real Hinglish wording)
+const SCRIPT = [
+  ["sys", "Messages about your order. Reply STOP to unsubscribe."],
+  ["bot", "Namaste Priya ji! Main aapke ShopKart order (cash on delivery ₹1,299) ka delivery assistant hoon. Pichhli delivery ke time courier aapse contact nahi kar paaya. Din batayein aur time: subah, dopahar ya shaam."],
+  ["me", "kal shaam ko bhej do"],
+  ["bot", "Confirm karne ke liye: hum aapka order Tue 22 Dec, shaam (4–8 PM) deliver karenge. Kya yeh sahi hai? (Haan/Nahi)"],
+  ["me", "haan"],
+  ["bot", "Ho gaya! Aapki delivery Tue 22 Dec, shaam ke liye book ho gayi hai. Courier ke liye ₹1,299 ready rakhiye. Dhanyavaad!"],
+];
+(function play() {
+  const log = $("demoLog");
+  SCRIPT.forEach(([who, text], i) => {
+    const b = document.createElement("div");
+    b.className = "b" + (who === "me" ? " me" : who === "sys" ? " sys" : "");
+    b.textContent = text;
+    b.style.animationDelay = `${0.3 + i * 0.9}s`;
+    log.append(b);
+  });
+})();
+
+const fmt = (n) => (n ?? 0).toLocaleString("en-IN");
+fetch("/api/public/summary").then((r) => r.ok ? r.json() : Promise.reject()).then((s) => {
+  $("sConv").textContent = fmt(s.conversations);
+  $("sConvH").textContent = `${fmt(s.contacted)} contacted · ${fmt(s.opted_out)} opted out`;
+  $("sRes").textContent = s.contacted ? `${s.rescued_pct}%` : "–";
+  $("sReply").textContent = s.contacted ? `${s.reply_rate_pct}%` : "–";
+  $("sTime").textContent = s.median_minutes_to_resolve == null ? "–" : `${s.median_minutes_to_resolve} min`;
+  $("sCost").textContent = s.inr_per_rescued == null ? "–" : `₹${s.inr_per_rescued}`;
+  $("liveNote").textContent = s.conversations ? "" : "No conversations yet on this deployment. Start a demo and these numbers fill in.";
+}).catch(() => { $("liveNote").textContent = "Live numbers are unavailable right now."; });
+
 fetch("/healthz").then((r) => r.json()).then((h) => {
-  const el = document.getElementById("status");
-  const bits = [
-    `<b class="ok">● online</b>`,
-    `storage: ${h.storage}`,
-    `test hooks: ${h.eval_hooks ? "on" : "off"}`,
-    `AI fallback: ${h.llm ? "on" : "off (rules only)"}`,
-  ];
-  el.innerHTML = bits.join(" · ");
+  const box = $("health");
+  box.replaceChildren(
+    pill("online", "ok"),
+    pill(h.storage === "mongodb" ? "MongoDB" : `storage: ${h.storage}`, h.storage === "mongodb" ? "ok" : "warn"),
+    pill(h.llm ? "Claude fallback on" : "rules only", h.llm ? "ok" : ""),
+    pill(h.eval_hooks ? "test hooks on" : "test hooks off", h.eval_hooks ? "ok" : ""),
+  );
   if (h.warnings && h.warnings.length) {
-    const w = document.createElement("div");
-    w.innerHTML = `<b class="warn">Setup warning:</b> `;
-    w.append(h.warnings.join(" "));
-    el.append(w);
+    const w = document.createElement("div"); w.className = "warnbox"; w.textContent = "Setup note: " + h.warnings.join(" "); box.append(w);
   }
-}).catch(() => { document.getElementById("status").textContent = "Service status unavailable."; });
+  $("login").hidden = !h.ops_login_required;
+  if (!h.ops_login_required) $("tourLogin").textContent = "No login is needed on this server.";
+}).catch(() => { $("health").replaceChildren(pill("status unavailable", "warn")); });
 </script>
 </body>
 </html>

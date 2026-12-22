@@ -2,7 +2,7 @@
 
 - Conversations: **300**, passed **300** -> outcome accuracy **100.0%**
 - TMS faults injected: no; LLM mode: `off`; simulated today: 2026-12-21 (IST)
-- Runtime: 1.2s
+- Runtime: 1.0s
 
 A conversation passes only if every check passes: the right TMS write exactly once (or none), the right fields, replies in the customer's language, and no promise terms.
 
