@@ -173,7 +173,7 @@ The repo is ready for Vercel's FastAPI support: `index.py` is the entrypoint, se
 
 - **Vercel Marketplace:** your project → *Storage* → *Create Database* → **MongoDB Atlas** → connect it to the project. This sets `MONGODB_URI` for you. Or:
 - **By hand on [cloud.mongodb.com](https://cloud.mongodb.com):**
-  1. Create a free **M0** cluster on **AWS, us-east-1 (N. Virginia)**, the region closest to Vercel's default `iad1` functions.
+  1. Create a free **M0** cluster on **AWS, ap-south-1 (Mumbai)**. `vercel.json` runs the functions in `bom1` (Mumbai), so every database call stays in the same city. If you pick another Atlas region, change `regions` in `vercel.json` to the nearest Vercel region; a cross-ocean hop makes each chat turn several times slower.
   2. *Database Access* → add a database user with a password (role: *Read and write to any database*).
   3. *Network Access* → **Allow access from anywhere** (`0.0.0.0/0`). Vercel functions have no fixed IP addresses.
   4. *Connect* → *Drivers* → copy the `mongodb+srv://…` string, put the user's password in it, and save it in Vercel as `MONGODB_URI`.
