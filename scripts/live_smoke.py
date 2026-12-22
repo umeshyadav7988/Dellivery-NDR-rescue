@@ -15,6 +15,7 @@ What it does:
 Respects the sandbox's 30 req/min per key: the app is started with TMS_RPM=24 and the script
 itself makes only 2 direct TMS calls (tenant + NDR listing).
 """
+
 from __future__ import annotations
 
 import argparse
