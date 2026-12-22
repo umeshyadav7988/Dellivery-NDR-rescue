@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import time
 from contextlib import asynccontextmanager
@@ -104,8 +105,30 @@ class _LazyApp:
 
     async def __call__(self, scope, receive, send):
         if self._app is None:
-            self._app = create_app()
+            try:
+                self._app = create_app()
+            except Exception as e:
+                if scope["type"] != "http":
+                    raise
+                # Usually the database is unreachable (e.g. MongoDB Atlas Network Access does not allow
+                # this host). Answer 503 instead of a crash, and try again on the next request.
+                log.exception("startup failed")
+                await _unavailable(send, type(e).__name__)
+                return
         await self._app(scope, receive, send)
+
+
+async def _unavailable(send, error: str) -> None:
+    body = json.dumps({
+        "ok": False,
+        "error": "startup_failed",
+        "detail": error,
+        "hint": "The database could not be reached. Operators: check MONGODB_URI and that MongoDB Atlas "
+                "Network Access allows 0.0.0.0/0, then retry.",
+    }).encode()
+    await send({"type": "http.response.start", "status": 503,
+                "headers": [(b"content-type", b"application/json"), (b"retry-after", b"10")]})
+    await send({"type": "http.response.body", "body": body})
 
 
 app = _LazyApp()

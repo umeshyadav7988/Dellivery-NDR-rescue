@@ -243,3 +243,23 @@ def test_module_level_app_is_lazy(monkeypatch):
         assert built == [1]                               # built once, on first use
     finally:
         h.client.__exit__(None, None, None)
+
+
+def test_startup_failure_answers_503_and_retries(monkeypatch):
+    """An unreachable database must not crash every request with a traceback: 503, then retry."""
+    main = main_module
+
+    calls = {"n": 0}
+
+    def broken():
+        calls["n"] += 1
+        raise RuntimeError("database unreachable")
+
+    monkeypatch.setattr(main, "create_app", broken)
+    lazy = main._LazyApp()
+    c = TestClient(lazy)                                     # plain HTTP requests, as on Vercel (no lifespan)
+    for _ in range(2):
+        r = c.get("/healthz")
+        assert r.status_code == 503
+        assert r.json()["error"] == "startup_failed" and "MONGODB_URI" in r.json()["hint"]
+    assert calls["n"] == 2                                   # not cached: the next request tries again
