@@ -180,6 +180,8 @@ The repo is ready for Vercel's FastAPI support: `index.py` is the entrypoint, se
 
 The app creates its collections and indexes on first use, in the database named by `MONGODB_DB` (default `ndr_rescue`).
 
+If every page answers **503** with `"error": "startup_failed"`, the app could not reach the database. The Vercel logs then show `SSL handshake failed … TLSV1_ALERT_INTERNAL_ERROR`, which is how Atlas refuses an IP address that is not on its access list. The fix is step 3 above: add `0.0.0.0/0` under *Network Access*, wait until it shows **Active** (about a minute), then reload. You don't need to redeploy: the app tries to connect again on each request.
+
 **3. Set environment variables** (*Settings → Environment Variables*):
 
 | Variable | Value |
