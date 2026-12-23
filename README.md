@@ -153,7 +153,7 @@ git clone <this repo> && cd ndr-rescue
 uv sync                                   # installs runtime + test dependencies
 cp .env.example .env                      # optional: edit values, then `set -a; source .env; set +a`
 
-uv run pytest                             # 192 tests, ~5 s, no network needed
+uv run pytest                             # 193 tests, ~5 s, no network needed
 
 EVAL_HOOKS_ENABLED=true uv run uvicorn index:app --reload
 # → http://localhost:8000  (console at /ops, API docs at /docs)
@@ -217,8 +217,8 @@ uv run python scripts/live_smoke.py --app https://<project>.vercel.app --ops-pas
 
 | What | Command | Result |
 |---|---|---|
-| Unit + API + flow tests | `uv run pytest` | 192 passed |
-| Same tests on MongoDB (in-memory mock) | `TEST_MONGODB_URI=mongomock uv run pytest` | 192 passed |
+| Unit + API + flow tests | `uv run pytest` | 193 passed |
+| Same tests on MongoDB (in-memory mock) | `TEST_MONGODB_URI=mongomock uv run pytest` | 193 passed |
 | Same tests on a real MongoDB | `TEST_MONGODB_URI='mongodb+srv://…' uv run pytest` (uses and wipes only the `ndr_rescue_test` database) | 192 passed on MongoDB Atlas M0 (8.0), about 55 min because of network round-trips |
 | Lint (unused / undefined names, import order) | `uvx ruff check .` | clean |
 | Eval: 300 sample conversations | `uv run python -m eval.run_eval` | **300/300** |
@@ -301,12 +301,24 @@ Full details, diagrams, the data model and trade-offs: **[ARCHITECTURE.md](ARCHI
 | Area | What the AI did | How it was checked |
 |---|---|---|
 | TMS discovery | Probed the sandbox API: pagination, error codes, rate limit, idempotent replay. Found that the sandbox has no state guards (a second re-attempt is accepted). | Scripted calls against the real sandbox; the findings are encoded in `app/testing/mock_tms.py` and documented in `docs/discovery.md`. |
-| Code | Wrote the service, rules parser, agent, templates, TMS client, write ledger, console and chat UIs. | 192 automated tests, run on both SQLite and MongoDB; eval harness. |
+| Code | Wrote the service, rules parser, agent, templates, TMS client, write ledger, console and chat UIs. | 193 automated tests, run on both SQLite and MongoDB; eval harness. |
 | Multilingual templates and parsing | Drafted Hindi, Hinglish and Tamil templates and parser vocabulary. | Template tests (script, no promise words); 300/300 samples. Review by native speakers recommended before production. |
 | Evals | Wrote the eval harness and 45 extra paraphrase cases. The extra cases found 3 real bugs, which were then fixed. | Reports in `eval/results/`. |
 | Serverless port | Added the storage interface with SQLite and MongoDB backends, database-backed locks and rate limiting, the cron endpoint and the lazy entrypoint. | Storage contract tests run on both backends; test serving one conversation from two app instances; live sandbox run against the Vercel deployment. |
 | UI | Designed the landing page, the ops console (filters, insights charts, desk actions, embedded customer phone) and the chat's suggested replies. | Rendered in headless Chrome at desktop and phone sizes; every suggested reply is checked by the rules parser. |
 | Docs | Drafted README, ARCHITECTURE and discovery. | Checked against the code and test results. |
+
+**Where AI is deliberately not used.**
+- **Decisions that touch the TMS:** which action to write, when, and whether it was already written. Plain code (state machine, write ledger, idempotency keys) does this, so a model can never double-book a re-attempt.
+- **Promises:** the no-refund/no-discount check is a fixed word filter on every outgoing message, not a model judgement.
+- **PII masking:** done by deterministic code before any prompt is built.
+- **Customer-facing wording:** reviewed templates only. The model reads customer messages; it never writes replies.
+
+**Where AI output was corrected or overruled.**
+- **Storage:** the first plan used Postgres. I chose MongoDB Atlas instead and asked that no database be used until I supplied one; the storage layer was rebuilt behind one interface.
+- **A test that only failed on real Atlas:** its timing assumption (1 s throttle window) held on SQLite and the mock, not over the network. The run was traced, and the test was fixed rather than the product.
+- **Slow live site:** the functions ran in Washington while the database was in Mumbai. Live timings were measured (~20 s per scenario) and the functions were moved to Mumbai (~1–2 s).
+- **Demo STOP bug:** one STOP in a console demo silenced every later demo, because the sandbox reuses one phone number. This was found while running console demos locally, then fixed and covered by a test.
 
 ---
 
@@ -353,7 +365,7 @@ data/                    NDR feed + 300 sample conversations from the pilot pack
 docs/discovery.md        M1
 eval/                    eval harness, held-out cases, reports
 scripts/                 live sandbox smoke test
-tests/                   192 tests
+tests/                   193 tests
 ```
 
 Dependencies point one way: `api` → `services` → `conversation` / `nlu` / `tms` / `safety` → `storage` / `config`. Nothing below `api` imports FastAPI.
