@@ -214,7 +214,7 @@
     <h2>Tested, not just demoed</h2>
     <p class="sub">From the repository's own test runs. The reports are in <code>eval/results/</code>.</p>
     <div class="proof">
-      <div class="tile"><div class="k">Automated tests</div><div class="v">193</div><div class="h">pass on SQLite and on MongoDB</div></div>
+      <div class="tile"><div class="k">Automated tests</div><div class="v">194</div><div class="h">pass on SQLite and on MongoDB</div></div>
       <div class="tile"><div class="k">Sample conversations</div><div class="v">300 / 300</div><div class="h">right TMS outcome, also with injected faults</div></div>
       <div class="tile"><div class="k">Extra hard cases</div><div class="v">45 / 45</div><div class="h">4 languages, typos, changes of mind</div></div>
       <div class="tile"><div class="k">Live sandbox run</div><div class="v">10 / 10</div><div class="h">against the real TMS, retries included</div></div>
@@ -295,8 +295,9 @@ fetch("/api/public/summary").then((r) => r.ok ? r.json() : Promise.reject()).the
 fetch("/healthz").then((r) => r.json()).then((h) => {
   const box = $("health");
   box.replaceChildren(
-    pill("online", "ok"),
-    pill(h.storage === "mongodb" ? "MongoDB" : `storage: ${h.storage}`, h.storage === "mongodb" ? "ok" : "warn"),
+    pill(h.ok ? "online" : "database unreachable", h.ok ? "ok" : "warn"),
+    pill((h.storage === "mongodb" ? "MongoDB" : `storage: ${h.storage}`) + (h.db_ms != null ? ` · ${Math.round(h.db_ms)} ms` : ""),
+         h.storage === "mongodb" && h.ok ? "ok" : "warn"),
     pill(h.llm ? "Claude fallback on" : "rules only", h.llm ? "ok" : ""),
     pill(h.eval_hooks ? "test hooks on" : "test hooks off", h.eval_hooks ? "ok" : ""),
   );

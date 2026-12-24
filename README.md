@@ -153,7 +153,7 @@ git clone <this repo> && cd ndr-rescue
 uv sync                                   # installs runtime + test dependencies
 cp .env.example .env                      # optional: edit values, then `set -a; source .env; set +a`
 
-uv run pytest                             # 193 tests, ~5 s, no network needed
+uv run pytest                             # 194 tests, ~5 s, no network needed
 
 EVAL_HOOKS_ENABLED=true uv run uvicorn index:app --reload
 # → http://localhost:8000  (console at /ops, API docs at /docs)
@@ -193,7 +193,7 @@ If every page answers **503** with `"error": "startup_failed"`, the app could no
 | `MONGODB_URI` | the Atlas connection string from step 2 (set for you by the Marketplace integration) |
 | `ANTHROPIC_API_KEY` | optional: turns on the Claude fallback |
 
-**4. Deploy**, then open `https://<project>.vercel.app/healthz`. You should see `"storage": "mongodb"`, `"serverless": true` and `"warnings": []`. The footer of the landing page shows the same thing as a green **MongoDB** badge.
+**4. Deploy**, then open `https://<project>.vercel.app/healthz`. You should see `"storage": "mongodb"`, `"serverless": true` and `"warnings": []`. `db_ms` is the measured database round-trip: a few ms when the functions and Atlas are in the same region. Above 150 ms, `/healthz` warns that they are probably in different regions; if the database does not answer at all, it returns **503**. The footer of the landing page shows the same thing as a green **MongoDB** badge.
 
 **5. Keep the scheduler ticking** (reminders, hand-offs, retries of parked writes). Without an always-on server, this work runs in three ways:
 
@@ -217,8 +217,8 @@ uv run python scripts/live_smoke.py --app https://<project>.vercel.app --ops-pas
 
 | What | Command | Result |
 |---|---|---|
-| Unit + API + flow tests | `uv run pytest` | 193 passed |
-| Same tests on MongoDB (in-memory mock) | `TEST_MONGODB_URI=mongomock uv run pytest` | 193 passed |
+| Unit + API + flow tests | `uv run pytest` | 194 passed |
+| Same tests on MongoDB (in-memory mock) | `TEST_MONGODB_URI=mongomock uv run pytest` | 194 passed |
 | Same tests on a real MongoDB | `TEST_MONGODB_URI='mongodb+srv://…' uv run pytest` (uses and wipes only the `ndr_rescue_test` database) | 192 passed on MongoDB Atlas M0 (8.0), about 55 min because of network round-trips |
 | Lint (unused / undefined names, import order) | `uvx ruff check .` | clean |
 | Eval: 300 sample conversations | `uv run python -m eval.run_eval` | **300/300** |
@@ -301,7 +301,7 @@ Full details, diagrams, the data model and trade-offs: **[ARCHITECTURE.md](ARCHI
 | Area | What the AI did | How it was checked |
 |---|---|---|
 | TMS discovery | Probed the sandbox API: pagination, error codes, rate limit, idempotent replay. Found that the sandbox has no state guards (a second re-attempt is accepted). | Scripted calls against the real sandbox; the findings are encoded in `app/testing/mock_tms.py` and documented in `docs/discovery.md`. |
-| Code | Wrote the service, rules parser, agent, templates, TMS client, write ledger, console and chat UIs. | 193 automated tests, run on both SQLite and MongoDB; eval harness. |
+| Code | Wrote the service, rules parser, agent, templates, TMS client, write ledger, console and chat UIs. | 194 automated tests, run on both SQLite and MongoDB; eval harness. |
 | Multilingual templates and parsing | Drafted Hindi, Hinglish and Tamil templates and parser vocabulary. | Template tests (script, no promise words); 300/300 samples. Review by native speakers recommended before production. |
 | Evals | Wrote the eval harness and 45 extra paraphrase cases. The extra cases found 3 real bugs, which were then fixed. | Reports in `eval/results/`. |
 | Serverless port | Added the storage interface with SQLite and MongoDB backends, database-backed locks and rate limiting, the cron endpoint and the lazy entrypoint. | Storage contract tests run on both backends; test serving one conversation from two app instances; live sandbox run against the Vercel deployment. |
@@ -365,7 +365,7 @@ data/                    NDR feed + 300 sample conversations from the pilot pack
 docs/discovery.md        M1
 eval/                    eval harness, held-out cases, reports
 scripts/                 live sandbox smoke test
-tests/                   193 tests
+tests/                   194 tests
 ```
 
 Dependencies point one way: `api` → `services` → `conversation` / `nlu` / `tms` / `safety` → `storage` / `config`. Nothing below `api` imports FastAPI.

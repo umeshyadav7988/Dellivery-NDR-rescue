@@ -263,3 +263,33 @@ def test_startup_failure_answers_503_and_retries(monkeypatch):
         assert r.status_code == 503
         assert r.json()["error"] == "startup_failed" and "MONGODB_URI" in r.json()["hint"]
     assert calls["n"] == 2                                   # not cached: the next request tries again
+
+
+def test_health_reports_database_round_trip(monkeypatch):
+    from app.api import system
+
+    h = build_harness()
+    try:
+        hz = h.client.get("/healthz").json()
+        assert hz["ok"] is True and isinstance(hz["db_ms"], float) and hz["db_ms"] >= 0
+        assert not any("round-trip" in w for w in hz["warnings"])
+
+        # a shared database that answers slowly: most likely the functions run in another region
+        monkeypatch.setattr(system, "SLOW_DB_MS", -1.0)
+        monkeypatch.setattr(h.svc.db, "shared", True)
+        hz = h.client.get("/healthz").json()
+        assert hz["ok"] is True and any("round-trip" in w and "vercel.json" in w for w in hz["warnings"])
+        monkeypatch.undo()
+
+        # a database that does not answer: 503, ok false, and a hint
+        def down(*_a, **_k):
+            raise ConnectionError("no route to database")
+
+        monkeypatch.setattr(h.svc.db, "kv_get", down)
+        r = h.client.get("/healthz")
+        assert r.status_code == 503
+        assert r.json()["ok"] is False and r.json()["db_ms"] is None
+        assert any("Network Access" in w for w in r.json()["warnings"])
+    finally:
+        monkeypatch.undo()
+        h.client.__exit__(None, None, None)
